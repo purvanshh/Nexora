@@ -15,7 +15,7 @@ async def test_api_list_mail_200(mock_app: str) -> None:
     assert obs.data is not None
     assert obs.data["status_code"] == 200
     assert isinstance(obs.data["body"], list)
-    assert len(obs.data["body"]) == 6  # includes Acme Corporation decoy
+    assert len(obs.data["body"]) == 16  # full seed inbox incl. Acme Corporation decoy
 
 
 @pytest.mark.asyncio
@@ -171,3 +171,13 @@ async def test_chaos_first_post_500_then_201(mock_app: str, monkeypatch) -> None
         assert second.status_code == 201
     monkeypatch.delenv("CHAOS", raising=False)
     reset_chaos()
+
+
+@pytest.mark.asyncio
+async def test_api_refuses_foreign_origin() -> None:
+    from agent.tools.api import APIArgs, APITool
+
+    tool = APITool("http://127.0.0.1:9")
+    obs = await tool.run(APIArgs(method="GET", path="http://169.254.169.254/latest/meta-data/"))
+    assert not obs.ok
+    assert "outside the company API" in (obs.error or "")

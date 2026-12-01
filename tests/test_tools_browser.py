@@ -33,12 +33,27 @@ async def test_browser_goto_and_extract(mock_app: str, tmp_path: Path) -> None:
 
 @pytest.mark.asyncio
 async def test_browser_screenshot(mock_app: str, tmp_path: Path) -> None:
-    out = tmp_path / "manual.png"
+    # A path outside the evidence dir is reduced to its filename (no arbitrary writes).
+    outside = tmp_path / "elsewhere" / "manual.png"
     tool = BrowserTool(base_url=mock_app, headless=True, evidence_dir=tmp_path / "shots")
     try:
         await tool.run(BrowserArgs(action="goto", url="/finance"))
-        obs = await tool.run(BrowserArgs(action="screenshot", path=str(out)))
+        obs = await tool.run(BrowserArgs(action="screenshot", path=str(outside)))
         assert obs.ok, obs.error
-        assert out.exists()
+        assert (tmp_path / "shots" / "manual.png").exists()
+        assert not outside.exists()
+    finally:
+        await tool.close()
+
+
+@pytest.mark.asyncio
+async def test_browser_refuses_foreign_origin(mock_app: str, tmp_path: Path) -> None:
+    tool = BrowserTool(base_url=mock_app, headless=True, evidence_dir=tmp_path / "shots")
+    try:
+        obs = await tool.run(
+            BrowserArgs(action="goto", url="http://169.254.169.254/latest/meta-data/")
+        )
+        assert not obs.ok
+        assert "outside the company app" in (obs.error or "")
     finally:
         await tool.close()
