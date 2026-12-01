@@ -1,10 +1,11 @@
 """Deploy Nexora to a Hugging Face Docker Space.
 
     hf auth login                              # once, with a write token
-    OPENAI_API_KEY=sk-... uv run --with huggingface_hub python scripts/deploy_hf.py <user>/<space>
+    uv run --with huggingface_hub python scripts/deploy_hf.py <user>/<space>
 
-What it does:
-1. Creates the Space (Docker SDK) if it does not exist.
+The Space must already exist (create it on huggingface.co with the Docker SDK, Blank
+template). What it does:
+1. Checks the Space exists and is a Docker Space; stops otherwise.
 2. Copies the files git would publish (tracked + untracked, minus .gitignore) to a temp
    folder, and puts the Space metadata header on top of README.md there (your GitHub README
    is not changed).
@@ -49,7 +50,14 @@ def publishable_files() -> list[str]:
 
 def main(space: str) -> None:
     api = HfApi()
-    api.create_repo(space, repo_type="space", space_sdk="docker", exist_ok=True)
+    if not api.repo_exists(space, repo_type="space"):
+        sys.exit(
+            f"Space {space} not found. Create it first at https://huggingface.co/new-space "
+            "(SDK: Docker, template: Blank), then run this again."
+        )
+    sdk = getattr(api.space_info(space), "sdk", None)
+    if sdk and sdk != "docker":
+        sys.exit(f"Space {space} uses the {sdk!r} SDK; it must be a Docker Space.")
 
     with tempfile.TemporaryDirectory() as tmp:
         dest = Path(tmp)
@@ -71,7 +79,8 @@ def main(space: str) -> None:
     if key:
         api.add_space_secret(space, "OPENAI_API_KEY", key)
     else:
-        print("OPENAI_API_KEY not set here; add it under Space settings > Secrets.")
+        print("OPENAI_API_KEY not set here: add it under Space settings > Variables and "
+              "secrets > New secret (name OPENAI_API_KEY).")
     for name, value in VARIABLES.items():
         api.add_space_variable(space, name, value)
 
