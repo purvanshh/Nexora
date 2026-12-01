@@ -1,0 +1,117 @@
+/* Beam wordmark footer: a dark closing section crossed by a slow diagonal shaft of light, the
+   brand set as a giant bottom-cropped wordmark the light runs through.
+   Ported to plain CSS from "Beam Wordmark Footer" by Kedhar (21st.dev, Night Shift collection),
+   recoloured to Nexora's green and aligned to the page's .wrap. Scroll reveals left out (the page's
+   design system does not reveal on scroll). */
+
+.bwf {
+  --bwf-bg: #050807; --bwf-bg-rgb: 5, 8, 7;
+  --bwf-ink: #eef4f0; --bwf-ink-rgb: 238, 244, 240;
+  --bwf-muted: #93a199;
+  --bwf-acc: 60, 207, 127;          /* Nexora green, as r, g, b */
+  --bwf-wt: #1f6b45; --bwf-wf: #06100b;
+  --bwf-ang: 118deg; --bwf-b: 58%; --bwf-px: 50%; --bwf-py: 50%; --bwf-g: 0;
+  --bwf-top: 0px; --bwf-bot: 100%;
+  position: relative; isolation: isolate; overflow: hidden; container-type: inline-size;
+  background: var(--bwf-bg); color: var(--bwf-ink); touch-action: pan-y;
+  display: flex; flex-direction: column; min-height: 100svh; padding: 0;
+}
+.bwf a { color: inherit; text-decoration: none; }
+.bwf ul { list-style: none; margin: 0; padding: 0; }
+.bwf p { margin: 0; }
+.bwf svg { max-width: none; display: block; }
+
+/* The whole backdrop is one canvas element's layered backgrounds (top layer first): the top
+   hairline, the pointer glow, the beam, a fade that hides the bands on the right, the bands, the
+   wash. The same CSS variables the script moves drive it. */
+.bwf-sky { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; display: block; pointer-events: none;
+  background:
+    linear-gradient(90deg, rgba(var(--bwf-acc), .15), rgba(var(--bwf-acc), .55) var(--bwf-b), rgba(var(--bwf-acc), .15)) top / 100% 1px no-repeat,
+    radial-gradient(circle 26cqw at var(--bwf-px) var(--bwf-py), rgba(var(--bwf-acc), calc(.14 * var(--bwf-g))), transparent 70%),
+    linear-gradient(var(--bwf-ang), transparent calc(var(--bwf-b) - 14%), rgba(var(--bwf-acc), .07) calc(var(--bwf-b) - 7%), rgba(var(--bwf-acc), .24) var(--bwf-b), rgba(var(--bwf-acc), .06) calc(var(--bwf-b) + 6%), transparent calc(var(--bwf-b) + 12%)),
+    linear-gradient(var(--bwf-ang), transparent calc(var(--bwf-b) - 34%), rgba(var(--bwf-acc), .07) calc(var(--bwf-b) - 27%), transparent calc(var(--bwf-b) - 20%)),
+    linear-gradient(100deg, transparent 0%, var(--bwf-bg) 55%),
+    repeating-linear-gradient(90deg, rgba(var(--bwf-acc), .04) 0 1.6cqw, transparent 1.6cqw 4.2cqw),
+    radial-gradient(120% 90% at 8% 0%, rgba(var(--bwf-acc), .16), transparent 55%),
+    radial-gradient(90% 70% at 92% 8%, rgba(var(--bwf-acc), .1), transparent 60%),
+    var(--bwf-bg); }
+
+.bwf-inner { position: relative; z-index: 2;
+  display: grid; grid-template-columns: minmax(0, 1.62fr) minmax(0, .86fr) minmax(0, .86fr); column-gap: clamp(24px, 4cqw, 48px); row-gap: 44px; }
+.bwf-label { font-size: 13px; line-height: 1; color: rgb(var(--bwf-acc)); padding-bottom: 13px; position: relative; display: block; }
+.bwf-label::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px;
+  background: linear-gradient(90deg, rgba(var(--bwf-acc), .55), rgba(var(--bwf-acc), .28)); }
+.bwf-col { min-width: 0; }
+.bwf-col:first-child { max-width: 460px; }
+.bwf-title { margin-top: 20px !important; font: var(--display-weight) clamp(28px, 2.6vw, 40px)/1.1 var(--font-display); letter-spacing: var(--display-tracking); color: var(--bwf-ink); }
+.bwf-cta { margin-top: 24px !important; display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+.bwf-btn { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 22px; border-radius: 99px;
+  background: rgb(var(--bwf-acc)); color: #06100b !important; font-weight: 500; transition: translate .3s cubic-bezier(.2,.8,.2,1), box-shadow .3s; }
+.bwf-btn:hover, .bwf-btn:focus-visible { translate: 0 -2px; box-shadow: 0 10px 26px -10px rgba(var(--bwf-acc), .9); }
+.bwf-btn:active { translate: 0 0; }
+.bwf-socials { display: flex; gap: 12px; }
+.bwf-soc { position: relative; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 8px;
+  color: rgba(var(--bwf-ink-rgb), .7);
+  background: linear-gradient(180deg, rgba(var(--bwf-ink-rgb), .09), rgba(var(--bwf-ink-rgb), .025));
+  box-shadow: inset 0 0 0 1px rgba(var(--bwf-ink-rgb), .16), inset 0 1px 0 rgba(var(--bwf-ink-rgb), .14), 0 6px 14px -8px rgba(0, 0, 0, .8);
+  transition: box-shadow .35s, translate .35s cubic-bezier(.2,.8,.2,1), background .35s; }
+.bwf-soc svg { width: 18px; height: 18px; }
+.bwf-soc:hover, .bwf-soc:focus-visible { color: var(--bwf-ink); translate: 0 -2px;
+  background: linear-gradient(180deg, rgba(var(--bwf-acc), .3), rgba(var(--bwf-acc), .08));
+  box-shadow: inset 0 0 0 1px rgba(var(--bwf-acc), .75), inset 0 1px 0 rgba(var(--bwf-ink-rgb), .3), 0 10px 26px -8px rgba(var(--bwf-acc), .75); }
+.bwf-credits { margin-top: 24px; font-size: 14px; line-height: 1.6; color: var(--bwf-muted); }
+.bwf-credits a { color: var(--bwf-ink); background: linear-gradient(rgb(var(--bwf-acc)), rgb(var(--bwf-acc))) 0 100% / 0 1px no-repeat;
+  transition: background-size .35s cubic-bezier(.2,.8,.2,1); }
+.bwf-credits a:hover, .bwf-credits a:focus-visible { background-size: 100% 1px; }
+
+.bwf-links { margin-top: 13px; display: flex; flex-direction: column; }
+.bwf-link { position: relative; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 15px; color: rgba(var(--bwf-ink-rgb), .82); transition: color .25s; }
+.bwf-link-t { display: inline-block; transition: translate .35s cubic-bezier(.2,.8,.2,1); }
+.bwf-link::before { content: ""; position: absolute; left: 0; top: 50%; width: 6px; height: 1px; background: rgb(var(--bwf-acc));
+  transform: scaleX(0); transform-origin: 0 50%; transition: transform .35s cubic-bezier(.2,.8,.2,1); }
+.bwf-link svg { width: 12px; height: 12px; opacity: 0; translate: -6px 0; color: rgb(var(--bwf-acc)); transition: opacity .25s, translate .35s cubic-bezier(.2,.8,.2,1); }
+.bwf-link:hover, .bwf-link:focus-visible { color: #fff; }
+.bwf-link:hover::before, .bwf-link:focus-visible::before { transform: scaleX(1); }
+.bwf-link:hover .bwf-link-t, .bwf-link:focus-visible .bwf-link-t { translate: 12px 0; }
+.bwf-link:hover svg, .bwf-link:focus-visible svg { opacity: 1; translate: 10px 0; }
+
+/* The wordmark: each letter paints the section-sized beam and glow, shifted back by its own offset,
+   so the light reads as one shaft passing through the letters. */
+.bwf-word { position: relative; z-index: 1; overflow: hidden; margin-top: auto; padding-top: clamp(16px, 2cqw, 32px);
+  -webkit-mask-image: linear-gradient(180deg, #000 70%, transparent); mask-image: linear-gradient(180deg, #000 70%, transparent); }
+.bwf-word-box { width: 100%; }
+.bwf-word-in { display: inline-flex; white-space: nowrap; font-family: var(--font-display); font-weight: 500; line-height: 1;
+  letter-spacing: -.045em; user-select: none; -webkit-user-select: none; }
+.bwf-l { display: inline-block; cursor: pointer; color: transparent; -webkit-background-clip: text; background-clip: text;
+  background-repeat: no-repeat; background-size: var(--bwf-rw) var(--bwf-rh);
+  background-position: calc(var(--bwf-x) * -1) calc(var(--bwf-y) * -1);
+  background-image: radial-gradient(circle 22cqw at var(--bwf-px) var(--bwf-py), rgba(var(--bwf-acc), calc(var(--bwf-g) * .85)), transparent 70%),
+    linear-gradient(var(--bwf-ang), transparent calc(var(--bwf-b) - 9%), rgba(var(--bwf-acc), .55) calc(var(--bwf-b) - 1.5%), rgba(var(--bwf-acc), .7) var(--bwf-b), rgba(var(--bwf-acc), .2) calc(var(--bwf-b) + 3.5%), transparent calc(var(--bwf-b) + 8%)),
+    linear-gradient(180deg, var(--bwf-wt) var(--bwf-top), var(--bwf-wf) var(--bwf-bot));
+  transition: transform .5s cubic-bezier(.2,.9,.25,1.2), filter .4s; transform-origin: 50% 100%; }
+.bwf-l:hover { transform: translateY(-.045em); filter: brightness(1.35) saturate(1.1); }
+.bwf-l.is-hop { animation: bwf-hop .75s cubic-bezier(.2,.8,.2,1); }
+@keyframes bwf-hop { 0% { transform: translateY(0) scale(1, 1); } 18% { transform: translateY(.02em) scale(1.06, .9); }
+  45% { transform: translateY(-.14em) scale(.97, 1.05); } 70% { transform: translateY(.01em) scale(1.02, .97); } 100% { transform: translateY(-.045em) scale(1, 1); } }
+@container (max-width: 760px) {
+  .bwf-inner { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); row-gap: 40px; }
+  .bwf-col:first-child { grid-column: 1 / -1; max-width: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bwf .bwf-l, .bwf .bwf-soc, .bwf .bwf-link-t, .bwf .bwf-link svg, .bwf .bwf-btn { transition: none !important; animation: none !important; }
+}
+
+/* Win over system.css's footer.closing box so the footer keeps its own ground and grows with the wordmark. */
+footer.footer.closing.bwf { padding: 0; height: 100svh; min-height: 0; background: var(--bwf-bg); color: var(--bwf-ink); display: flex; flex-direction: column; }
+footer.footer.closing.bwf > .wrap.bwf-wrap { display: flex; flex-direction: column; height: 100%; position: relative; z-index: 2; }
+.bwf-inner { padding-top: var(--padt); }
+/* The page's primary button on the footer's inverse ground keeps its own label colour. */
+/* The main action keeps the page's one primary look (ink fill, light label) on the dark ground,
+   with a thin accent ring so it stands off the beam; colours are explicit, so nothing swaps. */
+.bwf a.btn.btn--primary { background: var(--p-action); color: var(--p-action-ink); transition: none;
+  box-shadow: 0 0 0 1px rgba(var(--bwf-acc), .55); }
+.bwf a.btn.btn--primary:hover { box-shadow: 0 0 0 1px rgba(var(--bwf-acc), .9), 0 10px 26px -10px rgba(var(--bwf-acc), .7); }
+/* Only the hover effects animate on the social button; its colour never transitions, so nothing
+   moves when the footer scrolls into view. */
+.bwf .bwf-soc { transition-property: box-shadow, translate, background !important; }
+.bwf a:not(.btn) { transition-property: background-size, translate, box-shadow, background !important; }

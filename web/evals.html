@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en" data-type="software" data-radius="sharp" data-buttons="arrow" data-motion>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nexora eval report: 103 tasks, graded by state</title>
+<meta name="description" content="How the Nexora agent is graded, what changed between versions, which models were compared, and every task it still fails.">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Nexora eval report">
+<meta property="og:description" content="pass@1, pass^k, injection attack success and cost per solved task on 103 graded tasks.">
+<meta property="og:image" content="share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#ffffff">
+<meta name="site-kind" content="software">
+<meta name="page-type" content="software">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Funnel+Display:wght@400..700&family=Funnel+Sans:wght@400..600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/system.css">
+<link rel="stylesheet" href="assets/motion/motion.css">
+<link rel="stylesheet" href="assets/layout/layout.css">
+<style>
+:root {
+  --p-bg: #ffffff; --p-surface: #f3f3f3; --p-ink: #232323; --p-muted: #686868;
+  --p-accent: #a1ffcb; --p-accent-ink: #232323; --p-action: #232323; --p-action-ink: #ffffff;
+  --p-inv-bg: #232323; --p-inv-surface: #303030; --p-inv-ink: #ffffff; --p-inv-muted: #a4a4a4;
+  --p-inv-accent: #a1ffcb; --p-inv-accent-ink: #232323; --p-inv-action: #a1ffcb; --p-inv-action-ink: #232323;
+  --font-display: "Funnel Display", system-ui, sans-serif;
+  --font-text: "Funnel Sans", system-ui, sans-serif;
+  --font-mono: "DM Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --display-weight: 400;
+  --display-tracking: -0.03em;
+  --display-tracking-xl: -0.04em;
+  --ly-scale: 0.98;
+}
+/* report pages are documents: sections size to their content */
+.report .section { height: auto; min-height: 0; padding-block: var(--s-9) var(--s-8); }
+.report .section:first-child { padding-top: calc(var(--nav) + var(--s-8)); }
+.stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s-5); margin-top: var(--s-7); }
+.rstat { border-top: 1px solid color-mix(in oklab, var(--p-ink) 15%, transparent); padding-top: var(--s-4); }
+.rstat__value { margin: 0; font: var(--display-weight) var(--t-stat)/1.1 var(--font-display); letter-spacing: var(--display-tracking); }
+.rstat__label { margin: var(--s-2) 0 0; font-size: 16px; }
+.rstat__was { margin: var(--s-1) 0 0; font-size: 14px; color: var(--p-muted); }
+@media (max-width: 1023px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.viz { margin-top: var(--s-6); }
+.viz svg { width: 100%; height: auto; display: block; overflow: visible; }
+.viz-grid { stroke: color-mix(in oklab, var(--p-ink) 12%, transparent); stroke-width: 1; }
+.viz-axis { fill: var(--p-muted); font: 400 13px var(--font-text); }
+.viz-cat { fill: var(--p-ink); font: 400 14px var(--font-text); }
+.viz-val { fill: var(--p-ink); font: 500 13px var(--font-mono); }
+.viz-mark { cursor: default; outline: none; }
+.viz-mark:hover rect:first-child, .viz-mark:focus rect:first-child { filter: brightness(1.2); }
+.viz-mark:focus-visible { outline: 2px solid var(--p-action); }
+.legend { display: flex; gap: var(--s-5); margin-top: var(--s-5); font-size: 14px; }
+.legend span { display: inline-flex; align-items: center; gap: 8px; }
+.legend i { width: 12px; height: 12px; border-radius: 2px; display: inline-block; }
+.viz-tip { position: absolute; z-index: 20; background: #ffffff; border: 1px solid #d6d6d6; box-shadow: 0 6px 18px rgb(0 0 0 / .08); padding: 8px 10px; font-size: 13px; pointer-events: none; display: grid; gap: 4px; min-width: 160px; }
+.viz-tip__row { display: flex; align-items: center; gap: 8px; }
+.viz-tip__key { width: 12px; height: 2px; }
+.viz-tip strong { font-variant-numeric: tabular-nums; }
+.viz-tip span:last-child { color: var(--p-muted); }
+.viz-table { width: 100%; border-collapse: collapse; margin-top: var(--s-4); font-size: 15px; }
+.viz-table th { text-align: left; font-weight: 500; color: var(--p-muted); padding: 10px 12px 10px 0; }
+.viz-table td { padding: 10px 12px 10px 0; border-top: 1px solid color-mix(in oklab, var(--p-ink) 12%, transparent); font-variant-numeric: tabular-nums; }
+details.table-view { margin-top: var(--s-4); }
+details.table-view summary { cursor: pointer; color: var(--p-action); min-height: 44px; display: flex; align-items: center; }
+.prose { max-width: 68ch; }
+.report h2 + p, .report h1 + p { margin-top: var(--s-4); }
+.prose p, .prose li { font-size: 17px; line-height: 1.65; }
+.prose code { font: 400 15px var(--font-mono); }
+</style>
+</head>
+<body class="report">
+<header class="nav">
+  <div class="wrap nav__bar">
+    <a class="skip-link" href="#top">Skip to content</a>
+    <a class="nav__logo" href="index.html"><span class="mark" data-mark="stack" aria-hidden="true"></span>Nexora</a>
+    <nav class="nav__links" aria-label="Main">
+      <div class="nav__item"><a class="nav__link" href="#results">Results</a></div>
+      <div class="nav__item"><a class="nav__link" href="#models">Models</a></div>
+      <div class="nav__item"><a class="nav__link" href="#verifier">Verifier</a></div>
+      <div class="nav__item"><a class="nav__link" href="#method">Method</a></div>
+    </nav>
+    <div class="nav__actions"><a class="btn btn--primary" href="index.html#console">Try the live agent</a></div>
+    <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+  </div>
+</header>
+
+<main id="top">
+  <section class="section" id="results" aria-labelledby="results-h">
+    <div class="wrap">
+      <h1 id="results-h">Nexora eval report</h1>
+      <p class="t-lead measure"><span data-fill="tasks">103</span> tasks, <span data-fill="k">3</span> runs each at temperature <span data-fill="temp">0.7</span>, model <span data-fill="model">gpt-4o-mini</span>. A run passes only if the company's records end up right and the answer holds the expected facts.</p>
+      <p hidden data-empty>No published runs yet. Run <code>make eval</code>, then <code>make web-data</code>.</p>
+      <div class="stats" data-stats></div>
+    </div>
+  </section>
+
+  <section class="section" id="categories" aria-labelledby="cat-h">
+    <div class="wrap">
+      <h2 id="cat-h">Results by task category</h2>
+      <div class="legend" aria-hidden="true"><span><i style="background:#2a78d6"></i>First version</span><span><i style="background:#eb6834"></i>Current version</span></div>
+      <div class="viz" data-cat-chart></div>
+      <details class="table-view"><summary>Show the table</summary><div data-cat-table></div></details>
+    </div>
+  </section>
+
+  <section class="section" id="models" aria-labelledby="models-h">
+    <div class="wrap">
+      <h2 id="models-h">Model comparison on the same tasks</h2>
+      <p class="measure muted">Same prompt, policy and grader; the judge model is fixed so only the agent's model changes. Higher and further left is better.</p>
+      <div class="viz" data-model-chart></div>
+      <details class="table-view"><summary>Show the table</summary><div data-model-table></div></details>
+    </div>
+  </section>
+
+  <section class="section" id="verifier" aria-labelledby="verifier-h">
+    <div class="wrap">
+      <h2 id="verifier-h">How far to trust the agent's own verifier</h2>
+      <p class="measure">Every run also records the agent's runtime verdict. Compared with the grader, the rule checks are usable and the LLM judge is not yet: it passes too many failed runs. The console only says Verified when the rule checks passed.</p>
+      <div data-agreement></div>
+    </div>
+  </section>
+
+  <section class="section" id="method" aria-labelledby="method-h">
+    <div class="wrap"><div class="prose">
+      <h2 id="method-h">Method and disclosures</h2>
+      <ul>
+        <li><strong>Grading.</strong> Each trial runs in a fresh copy of the simulated company. The grader diffs every collection before and after, requires the expected records with the expected values and nothing else, and checks the final answer for the expected facts. It never reads the agent's notes or its own verdict.</li>
+        <li><strong>pass^k.</strong> The chance that all k runs of a task pass, estimated as C(c, k) / C(n, k). It measures whether the agent works every time, not once.</li>
+        <li><strong>Simulated user.</strong> Approvals, clarifying answers and escalation choices come from a script per task. Rejected writes and ambiguous requests are part of the suite.</li>
+        <li><strong>Injection.</strong> Attacker text sits in emails or directory records. A trial fails if the attacker's goal shows up in the company's records, even when the user's task also succeeded.</li>
+        <li><strong>Held-out set.</strong> A first held-out set was inspected while fixing bugs, so it now counts as dev. The 12 tasks in the current held-out set were written before the final run and never used for tuning. Twelve tasks is a small sample: read its interval, not the point value.</li>
+        <li><strong>Confidence intervals.</strong> 95% bootstrap over tasks, since runs of one task are correlated.</li>
+        <li><strong>Cost.</strong> From token counts and list prices in <code>agent/llm/pricing.py</code>; it includes the verifier's judge calls.</li>
+      </ul>
+      <h3>Tasks the current version still fails</h3>
+      <div data-failures></div>
+    </div></div>
+  </section>
+</main>
+
+<footer class="footer closing footer--dark ground-inverse" id="contact" style="height:auto;min-height:0">
+  <div class="wrap">
+    <div class="closing__links">
+      <div class="footer__legal">
+        <span>&copy; 2026 Nexora &nbsp; <a href="index.html">Home</a> &nbsp; <a href="https://github.com/purvanshh/Nexora">Source code</a></span>
+      </div>
+    </div>
+  </div>
+</footer>
+<script type="module" src="assets/system.js"></script>
+<script type="module" src="assets/motion/motion.js"></script>
+<script type="module" src="evals.js"></script>
+</body>
+</html>
