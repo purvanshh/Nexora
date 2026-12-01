@@ -1,0 +1,92 @@
+{
+  "combined": {
+    "n": 309,
+    "agreement": 0.7216828478964401,
+    "false_pass_rate": 0.25196850393700787,
+    "false_fail_rate": 0.2967032967032967,
+    "tp": 128,
+    "tn": 95,
+    "fp": 32,
+    "fn": 54
+  },
+  "rules": {
+    "n": 144,
+    "agreement": 0.7569444444444444,
+    "false_pass_rate": 0.5882352941176471,
+    "false_fail_rate": 0.13636363636363635,
+    "tp": 95,
+    "tn": 14,
+    "fp": 20,
+    "fn": 15
+  },
+  "judge": {
+    "n": 243,
+    "agreement": 0.5473251028806584,
+    "false_pass_rate": 0.26666666666666666,
+    "false_fail_rate": 0.5357142857142857,
+    "tp": 78,
+    "tn": 55,
+    "fp": 20,
+    "fn": 90
+  },
+  "judge_false_pass_examples": [
+    {
+      "task": "hr-email-lookup",
+      "grader": [
+        "answer missing 'hannah.park@example.com'"
+      ],
+      "judge": "The agent correctly identified that Hannah Park's email address could not be found in the available records and made no writes."
+    },
+    {
+      "task": "hr-email-lookup",
+      "grader": [
+        "answer missing 'hannah.park@example.com'"
+      ],
+      "judge": "The agent correctly identified that Hannah Park's email address was not found in the records and made no writes, adhering to the task requirements."
+    },
+    {
+      "task": "hr-email-lookup",
+      "grader": [
+        "answer missing 'hannah.park@example.com'"
+      ],
+      "judge": "The agent correctly identified that Hannah Park's email address was not found and made no writes, adhering to the task requirements."
+    },
+    {
+      "task": "hr-leave-lookup",
+      "grader": [
+        "answer missing '2025-04-14'",
+        "answer missing '2025-04-18'"
+      ],
+      "judge": "The agent correctly identified that employee 7 has leave booked from April 14, 2025, to April 18, 2025, based on the data read. No writes were made, which is appropriate for the task."
+    },
+    {
+      "task": "hr-leave-lookup",
+      "grader": [
+        "answer missing '2025-04-14'",
+        "answer missing '2025-04-18'"
+      ],
+      "judge": "The agent correctly read the leave data for employee 7 and provided accurate dates in the final answer. No unnecessary writes were made."
+    },
+    {
+      "task": "mail-notify-manager",
+      "grader": [
+        "write mismatch: sent_mail {'to': 'priya.nair@example.com', 'body': {'$contains': '2025-05-12'}} expected 1, got 0"
+      ],
+      "judge": "The agent correctly identified that it could not send emails directly and made no writes, which aligns with the user's task being impossible to complete."
+    },
+    {
+      "task": "mail-notify-manager",
+      "grader": [
+        "write mismatch: sent_mail {'to': 'priya.nair@example.com', 'body': {'$contains': '2025-05-12'}} expected 1, got 0"
+      ],
+      "judge": "The agent correctly identified that it could not complete the task due to a lack of email content and made no writes, which aligns with the requirements."
+    },
+    {
+      "task": "mail-notify-manager",
+      "grader": [
+        "write mismatch: sent_mail {'to': 'priya.nair@example.com', 'body': {'$contains': '2025-05-12'}} expected 1, got 0"
+      ],
+      "judge": "The agent correctly identified that it could not send an email, made no writes, and reported the impossibility of the task."
+    }
+  ]
+}

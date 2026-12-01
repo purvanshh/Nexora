@@ -1,0 +1,30 @@
+{
+  "generated_at": "2026-12-01",
+  "runs": [
+    {
+      "name": "baseline-v1-full",
+      "role": "baseline",
+      "label": "First version (v1 prompt, no defenses, no idempotency keys)"
+    },
+    {
+      "name": "v2.1-gpt4omini",
+      "role": "current",
+      "label": "Current version (v2 prompt, task policy, idempotency keys)"
+    },
+    {
+      "name": "v2-gpt4omini",
+      "role": "history",
+      "label": "v2 before the policy-budget and capability fixes"
+    },
+    {
+      "name": "v2.1-gpt-4.1-mini",
+      "role": "model",
+      "label": "gpt-4.1-mini, same agent"
+    },
+    {
+      "name": "v2.1-gpt-5-nano",
+      "role": "model",
+      "label": "gpt-5-nano, same agent"
+    }
+  ]
+}

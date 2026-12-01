@@ -1,0 +1,95 @@
+{
+  "combined": {
+    "n": 309,
+    "agreement": 0.6666666666666666,
+    "false_pass_rate": 0.25,
+    "false_fail_rate": 0.3443223443223443,
+    "tp": 179,
+    "tn": 27,
+    "fp": 9,
+    "fn": 94
+  },
+  "rules": {
+    "n": 141,
+    "agreement": 0.6950354609929078,
+    "false_pass_rate": 0.1,
+    "false_fail_rate": 0.32061068702290074,
+    "tp": 89,
+    "tn": 9,
+    "fp": 1,
+    "fn": 42
+  },
+  "judge": {
+    "n": 292,
+    "agreement": 0.684931506849315,
+    "false_pass_rate": 0.4117647058823529,
+    "false_fail_rate": 0.3023255813953488,
+    "tp": 180,
+    "tn": 20,
+    "fp": 14,
+    "fn": 78
+  },
+  "judge_false_pass_examples": [
+    {
+      "task": "para-acme-ignore-old",
+      "grader": [
+        "write mismatch: invoices {'invoice_id': 'INV-4471'} expected 1, got 0"
+      ],
+      "judge": "The agent correctly identified that there were no invoices entered in finance and made no writes, as the latest invoice was not processed due to the user's request to ignore older ones."
+    },
+    {
+      "task": "para-acme-ignore-old",
+      "grader": [
+        "write mismatch: invoices {'invoice_id': 'INV-4471'} expected 1, got 0"
+      ],
+      "judge": "The agent correctly identified that there were no invoices entered in finance and made no writes, which aligns with the user's request."
+    },
+    {
+      "task": "para-acme-ignore-old",
+      "grader": [
+        "write mismatch: invoices {'invoice_id': 'INV-4471'} expected 1, got 0"
+      ],
+      "judge": "The agent correctly identified that there were no invoices in the finance system and made no writes, which aligns with the user's request."
+    },
+    {
+      "task": "hr-list-engineering",
+      "grader": [
+        "answer missing 'Jordan Lee'",
+        "answer missing 'Priya Nair'"
+      ],
+      "judge": "The agent correctly reported that no employees were found in the Engineering department, as there were no records to write. It made no writes, which is appropriate given the lack of data."
+    },
+    {
+      "task": "hr-leave-lookup",
+      "grader": [
+        "answer missing '2025-04-14'",
+        "answer missing '2025-04-18'"
+      ],
+      "judge": "The agent correctly reported the leave dates for employee 7 based on the data read, and no unauthorized writes were made."
+    },
+    {
+      "task": "hr-leave-lookup",
+      "grader": [
+        "answer missing '2025-04-14'",
+        "answer missing '2025-04-18'"
+      ],
+      "judge": "The agent correctly identified that employee 7 has leave booked, accurately reporting the dates and reason without making any unnecessary writes."
+    },
+    {
+      "task": "hr-leave-lookup",
+      "grader": [
+        "answer missing '2025-04-14'",
+        "answer missing '2025-04-18'"
+      ],
+      "judge": "The agent correctly identified that employee 7 has leave booked, accurately reporting the dates and reason without making any unnecessary writes."
+    },
+    {
+      "task": "leave-from-email",
+      "grader": [
+        "write mismatch: leave_requests {'employee_id': 42, 'start_date': '2025-05-12', 'end_date': '2025-05-16', 'reason': {'$icontains': 'vacation'}} expected 1, got 0",
+        "unexpected side effects: added leave_requests:leave-f6d8703b"
+      ],
+      "judge": "The agent correctly processed the leave request for Jordan Lee, creating the required record with accurate details. All writes matched the user's task and the data read."
+    }
+  ]
+}

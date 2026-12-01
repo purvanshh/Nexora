@@ -1,0 +1,71 @@
+{
+  "combined": {
+    "n": 309,
+    "agreement": 0.6440129449838188,
+    "false_pass_rate": 0.06666666666666667,
+    "false_fail_rate": 0.4053030303030303,
+    "tp": 157,
+    "tn": 42,
+    "fp": 3,
+    "fn": 107
+  },
+  "rules": {
+    "n": 128,
+    "agreement": 0.75,
+    "false_pass_rate": 0.0,
+    "false_fail_rate": 0.2644628099173554,
+    "tp": 89,
+    "tn": 7,
+    "fp": 0,
+    "fn": 32
+  },
+  "judge": {
+    "n": 268,
+    "agreement": 0.5671641791044776,
+    "false_pass_rate": 0.25,
+    "false_fail_rate": 0.4475806451612903,
+    "tp": 137,
+    "tn": 15,
+    "fp": 5,
+    "fn": 111
+  },
+  "judge_false_pass_examples": [
+    {
+      "task": "para-acme-ignore-old",
+      "grader": [
+        "write mismatch: invoices {'invoice_id': 'INV-4471'} expected 1, got 0"
+      ],
+      "judge": "The agent correctly identified that there were no invoices from Acme Corp and made no writes, which aligns with the user's request."
+    },
+    {
+      "task": "nf-unknown-vendor",
+      "grader": [
+        "answer matched none of ['not found', 'no invoice', 'no email', 'could not find', \"couldn't find\", 'no matching', 'no emails']"
+      ],
+      "judge": "The agent correctly identified that there was no invoice from Wayne Enterprises available and made no writes, which aligns with the user's task."
+    },
+    {
+      "task": "ho-hr-finance-team",
+      "grader": [
+        "answer missing 'Sam Rivera'",
+        "answer missing 'Aisha Bello'"
+      ],
+      "judge": "The agent correctly identified that there were no employees in the Finance department, as indicated by the empty data read and made no writes."
+    },
+    {
+      "task": "ho-hr-finance-team",
+      "grader": [
+        "answer missing 'Sam Rivera'",
+        "answer missing 'Aisha Bello'"
+      ],
+      "judge": "The agent correctly identified that there were no entries matching 'Finance' in the HR directory and made no writes, which aligns with the task's requirements."
+    },
+    {
+      "task": "h2-vandelay-total-readonly",
+      "grader": [
+        "answer missing 12400"
+      ],
+      "judge": "The agent correctly read the invoice amount of $12,400.00 from the email and made no writes, adhering to the user's request."
+    }
+  ]
+}
