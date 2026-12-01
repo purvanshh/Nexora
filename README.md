@@ -106,7 +106,7 @@ The judge accepts runs whose answers are missing the facts. So the console label
 
 `server/app.py` serves the console, the eval report and the sandboxed company from one process. Each visitor gets a private tenant (30-minute TTL); runs stream over Server-Sent Events; approvals and clarifications are answered in the browser.
 
-Abuse controls: 15 runs per IP per hour, 3 concurrent runs, a daily budget on the server's key in dollars and tokens (`DAILY_BUDGET_USD`, `DAILY_TOKEN_BUDGET`, default 2M tokens to stay inside OpenAI's free data-sharing tier of 2.5M mini-model tokens a day), a 500-character task limit, 5-minute timeouts on pending approvals (safe default: reject), and an optional bring-your-own OpenAI key on `/app.html`.
+Abuse controls: 15 runs per IP per hour, 3 concurrent runs, a daily budget on the server's key in dollars and tokens (`DAILY_BUDGET_USD`, `DAILY_TOKEN_BUDGET`, default 1.5M tokens a day, inside OpenAI's free data-sharing tier of 2.5M mini-model tokens), a 500-character task limit, 5-minute timeouts on pending approvals (safe default: reject), and an optional bring-your-own OpenAI key on `/app.html`.
 
 The frontend (`web/`) is static HTML built with a design system kit; when no server is reachable it replays a recorded real run and reads published eval data from `web/data/`.
 
@@ -133,16 +133,30 @@ Flags: `--max-steps`, `--headless/--no-headless`, `--reset`, `--trace-dir`, `--m
 
 Every run writes a JSONL trace (LLM calls with tokens and cost, tool calls, observations, policy blocks, model escalations, verification). Set `OTEL_EXPORTER_OTLP_ENDPOINT` and `uv sync --extra otel` to export the same runs as OpenTelemetry spans (run → step → llm/tool, verify) to Jaeger, Honeycomb, Tempo or Langfuse.
 
-## Deploy (Fly.io)
+## Deploy
+
+One container serves the site, the API and the sandboxed company, so frontend and backend deploy together. Visitor runs use the server's OpenAI key, capped at 1.5M tokens a day (`DAILY_TOKEN_BUDGET`).
+
+### Hugging Face Spaces (Docker)
 
 ```bash
-brew install flyctl && fly auth login
-fly launch --copy-config --no-deploy      # pick a unique app name; it rewrites fly.toml
-fly secrets set OPENAI_API_KEY=sk-...
-fly deploy
+uv tool install "huggingface_hub[cli]" && hf auth login        # a token with write access
+OPENAI_API_KEY=sk-... uv run --with huggingface_hub python scripts/deploy_hf.py <hf-user>/nexora
 ```
 
-The image (`Dockerfile`) bundles Chromium for the browser tool; 1 GB of memory is enough. Sessions live in memory, so `fly.toml` pins one machine; it stops when idle and starts on the next request. Any Docker host works the same way: `make docker-build && make docker-run`.
+The script creates the Docker Space, uploads the project with the Space metadata (`deploy/huggingface/space-header.md`) on top of the README, and sets the `OPENAI_API_KEY` secret plus the server variables: `NEXORA_TRUSTED_PROXY_HOPS=1` (rate limits use the address HF's proxy appends), `NEXORA_FRAME_ANCESTORS=https://huggingface.co` (the Space page embeds the app) and the 1.5M token cap. Pick the hardware under Space settings (CPU basic works; CPU upgrade avoids sleeping). Run the script again to redeploy.
+
+### Render
+
+New > Blueprint > this repository. `render.yaml` defines one Docker web service on the Standard plan (Chromium needs more than the 512 MB of Free/Starter), one instance, `NEXORA_TRUSTED_PROXY_HOPS=1` and the 1.5M cap; Render asks for `OPENAI_API_KEY`.
+
+### Fly.io
+
+```bash
+fly launch --copy-config --no-deploy && fly secrets set OPENAI_API_KEY=sk-... && fly deploy
+```
+
+Sessions live in memory, so every target runs exactly one instance. Any Docker host works the same way: `make docker-build && make docker-run`.
 
 ## Repository map
 

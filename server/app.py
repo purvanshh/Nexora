@@ -57,7 +57,7 @@ SESSIONS_PER_IP_PER_HOUR = int(os.environ.get("SESSIONS_PER_IP_PER_HOUR", "30"))
 # Token cap for the server's own key. Works for any model, including ones with no
 # price in agent/llm/pricing.py (e.g. free data-sharing tiers: OpenAI gives 2.5M
 # mini-model tokens a day; the default leaves headroom for your own testing).
-DAILY_TOKEN_BUDGET = int(os.environ.get("DAILY_TOKEN_BUDGET", "2000000"))
+DAILY_TOKEN_BUDGET = int(os.environ.get("DAILY_TOKEN_BUDGET", "1500000"))
 MAX_TASK_CHARS = 500
 ASK_TIMEOUT_S = 300
 RUN_TIMEOUT_S = 240
@@ -154,13 +154,27 @@ def _client_ip(request: Request) -> str:
     """The client address used for rate limits.
 
     Request headers are client-controlled, so they are only trusted when the operator says
-    a proxy that overwrites them sits in front (NEXORA_TRUST_FLY_HEADERS=1 on Fly.io, whose
-    edge sets Fly-Client-IP). Otherwise the TCP peer address is the identity.
+    which proxy sits in front:
+    - NEXORA_TRUST_FLY_HEADERS=1 (Fly.io): the edge sets Fly-Client-IP itself.
+    - NEXORA_TRUSTED_PROXY_HOPS=N (Hugging Face Spaces, Render: N=1): each trusted proxy
+      appends the address it saw to X-Forwarded-For, so the Nth entry from the right was
+      written by our own outermost proxy. Entries further left came from the client and are
+      ignored.
+    Otherwise the TCP peer address is the identity.
     """
     if os.environ.get("NEXORA_TRUST_FLY_HEADERS", "0") == "1":
         fly = request.headers.get("fly-client-ip", "").strip()
         if fly:
             return fly
+    try:
+        hops = int(os.environ.get("NEXORA_TRUSTED_PROXY_HOPS", "0"))
+    except ValueError:
+        hops = 0
+    if hops > 0:
+        chain = [p.strip() for p in request.headers.get("x-forwarded-for", "").split(",")]
+        chain = [p for p in chain if p]
+        if len(chain) >= hops:
+            return chain[-hops]
     return request.client.host if request.client else "unknown"
 
 
@@ -221,8 +235,11 @@ CSP = (
     "img-src 'self' data: blob:; "
     "connect-src 'self'; "
     "worker-src 'self' blob:; "
-    "frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+    "base-uri 'self'; form-action 'self'"
 )
+# Who may frame the site. Default: nobody. Hugging Face shows a Space inside an iframe on
+# huggingface.co, so a Space sets NEXORA_FRAME_ANCESTORS="https://huggingface.co".
+FRAME_ANCESTORS = os.environ.get("NEXORA_FRAME_ANCESTORS", "").split()
 
 app = FastAPI(title="Nexora", version="1.0.0", docs_url="/api/docs", redoc_url=None)
 app.mount("/mock", mock_app)
@@ -234,8 +251,12 @@ async def security_headers(request: Request, call_next: Any) -> Any:
     resp.headers.setdefault("X-Content-Type-Options", "nosniff")
     resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     if not request.url.path.startswith("/mock"):
-        resp.headers.setdefault("X-Frame-Options", "DENY")
-        resp.headers.setdefault("Content-Security-Policy", CSP)
+        if FRAME_ANCESTORS:
+            frame = "frame-ancestors 'self' " + " ".join(FRAME_ANCESTORS)
+        else:
+            frame = "frame-ancestors 'none'"
+            resp.headers.setdefault("X-Frame-Options", "DENY")
+        resp.headers.setdefault("Content-Security-Policy", f"{CSP}; {frame}")
     return resp
 
 

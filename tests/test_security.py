@@ -225,3 +225,34 @@ def test_csp_header_on_site_pages_not_on_mock() -> None:
     csp = client.get("/healthz").headers.get("content-security-policy", "")
     assert "default-src 'self'" in csp and "frame-ancestors 'none'" in csp
     assert "content-security-policy" not in client.get("/mock/health").headers
+
+
+# --- Deployment targets: proxy hops and framing --------------------------------------------
+
+
+def test_client_ip_uses_the_entry_our_proxy_appended(monkeypatch) -> None:
+    monkeypatch.delenv("NEXORA_TRUST_FLY_HEADERS", raising=False)
+    monkeypatch.setenv("NEXORA_TRUSTED_PROXY_HOPS", "1")
+    # The client forged "6.6.6.6"; the proxy appended the real address on the right.
+    req = _request({"X-Forwarded-For": "6.6.6.6, 198.51.100.4"}, peer="10.0.0.2")
+    assert srv._client_ip(req) == "198.51.100.4"
+    # No header (direct hit on the container): fall back to the peer address.
+    assert srv._client_ip(_request({}, peer="10.0.0.2")) == "10.0.0.2"
+
+
+def test_client_ip_ignores_forwarded_for_without_configured_hops(monkeypatch) -> None:
+    monkeypatch.delenv("NEXORA_TRUST_FLY_HEADERS", raising=False)
+    monkeypatch.delenv("NEXORA_TRUSTED_PROXY_HOPS", raising=False)
+    req = _request({"X-Forwarded-For": "6.6.6.6, 198.51.100.4"}, peer="10.0.0.2")
+    assert srv._client_ip(req) == "10.0.0.2"
+
+
+def test_frame_ancestors_allowlist_replaces_deny(monkeypatch) -> None:
+    monkeypatch.setattr(srv, "FRAME_ANCESTORS", ["https://huggingface.co"])
+    headers = TestClient(srv.app).get("/healthz").headers
+    assert "frame-ancestors 'self' https://huggingface.co" in headers["content-security-policy"]
+    assert "x-frame-options" not in headers
+
+
+def test_daily_token_budget_default_is_1_5m() -> None:
+    assert srv.DAILY_TOKEN_BUDGET == 1_500_000 or "DAILY_TOKEN_BUDGET" in __import__("os").environ

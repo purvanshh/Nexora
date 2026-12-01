@@ -13,7 +13,7 @@ primary_region = "iad"
   MAX_CONCURRENT_RUNS = "3"
   RUNS_PER_IP_PER_HOUR = "15"
   DAILY_BUDGET_USD = "3"
-  DAILY_TOKEN_BUDGET = "2000000"
+  DAILY_TOKEN_BUDGET = "1500000"
 
 [http_service]
   internal_port = 8080
