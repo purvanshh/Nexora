@@ -29,5 +29,5 @@
 {% else %}
 <p data-testid="invoice-empty">No invoices yet.</p>
 {% endif %}
-<p><a href="/finance" data-testid="link-finance-form">Enter another invoice</a></p>
+<p><a href="{{ request.scope.get('root_path', '') }}/finance" data-testid="link-finance-form">Enter another invoice</a></p>
 {% endblock %}

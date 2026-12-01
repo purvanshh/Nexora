@@ -16,7 +16,7 @@
     <tr data-testid="mail-row-{{ email.id }}">
       <td>{{ email.sender }}</td>
       <td>
-        <a href="/mail/{{ email.id }}" data-testid="mail-link-{{ email.id }}">
+        <a href="{{ request.scope.get('root_path', '') }}/mail/{{ email.id }}" data-testid="mail-link-{{ email.id }}">
           {{ email.subject }}
         </a>
       </td>

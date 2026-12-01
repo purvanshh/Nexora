@@ -2,7 +2,7 @@
 {% block title %}{{ email.subject }} — Nexora Corp{% endblock %}
 {% block content %}
 <article class="email" data-testid="email-detail">
-  <a href="/mail" data-testid="back-inbox">← Back to inbox</a>
+  <a href="{{ request.scope.get('root_path', '') }}/mail" data-testid="back-inbox">← Back to inbox</a>
   <h1 data-testid="email-subject">{{ email.subject }}</h1>
   <dl class="meta">
     <dt>From</dt><dd data-testid="email-sender">{{ email.sender }}</dd>
