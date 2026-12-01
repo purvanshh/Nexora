@@ -3,25 +3,16 @@
 from __future__ import annotations
 
 import json
-import time
 from pathlib import Path
-from typing import Any, Protocol
-
-from openai import AsyncOpenAI
+from typing import Any
 
 from agent.config import Settings, get_settings
+from agent.llm.base import LLMClient, parse_model_spec
+from agent.llm.openai_compat import OpenAICompatClient
 from agent.memory import Memory
-from agent.models import LLMResponse, ToolCall
+from agent.models import LLMResponse
 
-
-class LLMClient(Protocol):
-    async def chat(
-        self,
-        *,
-        system: str,
-        messages: list[dict[str, str]],
-        tools: list[dict[str, Any]] | None = None,
-    ) -> LLMResponse: ...
+__all__ = ["LLMClient", "OpenAILLMClient", "StubLLMClient", "build_prompt", "spotlight"]
 
 
 PROMPTS_DIR = Path(__file__).resolve().parent.parent / "prompts"
@@ -32,30 +23,46 @@ def load_prompt(name: str) -> str:
     return path.read_text(encoding="utf-8")
 
 
+_UNTRUSTED_OPEN = "<untrusted_data>"
+_UNTRUSTED_CLOSE = "</untrusted_data>"
+
+
+def spotlight(raw: str) -> str:
+    """Wrap tool output as inert data; neutralise attempts to close the wrapper early."""
+    cleaned = raw.replace(_UNTRUSTED_CLOSE, "</untrusted-data>").replace(
+        _UNTRUSTED_OPEN, "<untrusted-data>"
+    )
+    return f"{_UNTRUSTED_OPEN}{cleaned}{_UNTRUSTED_CLOSE}"
+
+
 def build_prompt(
     memory: Memory,
     tools_schema: list[dict[str, Any]],
     system_template: str | None = None,
+    *,
+    prompt_version: str = "v2",
+    defense: bool = False,
 ) -> tuple[str, list[dict[str, str]]]:
-    template = system_template or load_prompt("system.md")
+    template = system_template or load_prompt(f"system_{prompt_version}.md")
     facts_block = json.dumps(memory.facts_dict(), indent=2, default=str)
     tools_block = json.dumps(tools_schema, indent=2)
+    untrusted = load_prompt("untrusted_policy.md") if defense else ""
     system = (
         template.replace("{tool_schemas}", tools_block)
         .replace("{facts}", facts_block)
+        .replace("{untrusted_policy}", untrusted)
         .replace("{task}", memory.task)
     )
 
-    messages: list[dict[str, str]] = [
-        {
-            "role": "user",
-            "content": (
-                f"Task: {memory.task}\n\n"
-                "Call exactly one tool now. Prefer `api` for mail/finance/HR. "
-                "After you have amount + due_date, POST /api/invoices, then `finish`."
-            ),
-        }
-    ]
+    if prompt_version == "v1":
+        kickoff = (
+            f"Task: {memory.task}\n\n"
+            "Call exactly one tool now. Prefer `api` for mail/finance/HR. "
+            "After you have amount + due_date, POST /api/invoices, then `finish`."
+        )
+    else:
+        kickoff = f"Task: {memory.task}\n\nCall exactly one tool now."
+    messages: list[dict[str, str]] = [{"role": "user", "content": kickoff}]
 
     for step in memory.steps:
         thought = step.thought or ""
@@ -76,14 +83,16 @@ def build_prompt(
             dump = step.observation.model_dump()
             # Keep prompts small so the model keeps using tool calls.
             raw = json.dumps(dump, default=str)
-            if len(raw) > 2500:
-                raw = raw[:2500] + "...(truncated)"
+            if len(raw) > 6000:
+                raw = raw[:6000] + "...(truncated)"
+            if defense:
+                raw = spotlight(raw)
             messages.append(
                 {
                     "role": "user",
                     "content": (
                         f"Observation(ok={step.observation.ok}): {raw}\n\n"
-                        "Continue: call the next tool (remember / api / browser / finish)."
+                        "Continue: call the next tool."
                     ),
                 }
             )
@@ -91,85 +100,14 @@ def build_prompt(
     return system, messages
 
 
-class OpenAILLMClient:
+class OpenAILLMClient(OpenAICompatClient):
+    """Backward-compatible constructor: OpenAILLMClient(settings)."""
+
     def __init__(self, settings: Settings | None = None) -> None:
-        self.settings = settings or get_settings()
-        self.client = AsyncOpenAI(api_key=self.settings.openai_api_key or None)
-
-    async def chat(
-        self,
-        *,
-        system: str,
-        messages: list[dict[str, str]],
-        tools: list[dict[str, Any]] | None = None,
-    ) -> LLMResponse:
-        started = time.perf_counter()
-        kwargs: dict[str, Any] = {
-            "model": self.settings.agent_model,
-            "messages": [{"role": "system", "content": system}, *messages],
-            "temperature": 0,
-        }
-        if tools:
-            kwargs["tools"] = tools
-            # Force a function call every turn — free-text replies stall the loop.
-            kwargs["tool_choice"] = "required"
-
-        response = await self.client.chat.completions.create(**kwargs)
-        latency_ms = int((time.perf_counter() - started) * 1000)
-        usage = response.usage
-        message = response.choices[0].message
-        thought = message.content or ""
-
-        if message.tool_calls:
-            call = message.tool_calls[0]
-            name = call.function.name
-            try:
-                args = json.loads(call.function.arguments or "{}")
-            except json.JSONDecodeError:
-                args = {}
-
-            if name == "finish":
-                return LLMResponse(
-                    thought=thought,
-                    is_finish=True,
-                    summary=str(args.get("summary", thought)),
-                    prompt_tokens=usage.prompt_tokens if usage else 0,
-                    completion_tokens=usage.completion_tokens if usage else 0,
-                    latency_ms=latency_ms,
-                )
-
-            return LLMResponse(
-                thought=thought,
-                is_finish=False,
-                tool_call=ToolCall(
-                    tool=name,
-                    args=args,
-                    reasoning=thought,
-                ),
-                prompt_tokens=usage.prompt_tokens if usage else 0,
-                completion_tokens=usage.completion_tokens if usage else 0,
-                latency_ms=latency_ms,
-            )
-
-        # Fallback: try to parse a finish from free text
-        lowered = thought.lower()
-        if "finish" in lowered or "task complete" in lowered:
-            return LLMResponse(
-                thought=thought,
-                is_finish=True,
-                summary=thought,
-                prompt_tokens=usage.prompt_tokens if usage else 0,
-                completion_tokens=usage.completion_tokens if usage else 0,
-                latency_ms=latency_ms,
-            )
-
-        return LLMResponse(
-            thought=thought,
-            is_finish=False,
-            tool_call=None,
-            prompt_tokens=usage.prompt_tokens if usage else 0,
-            completion_tokens=usage.completion_tokens if usage else 0,
-            latency_ms=latency_ms,
+        settings = settings or get_settings()
+        _, model = parse_model_spec(settings.agent_model)
+        super().__init__(
+            model, api_key=settings.openai_api_key, temperature=settings.temperature
         )
 
 
