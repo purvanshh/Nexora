@@ -1,4 +1,4 @@
-.PHONY: install lint test demo primary secondary leave-demo chaos-demo escalate-demo reliability smoke mock seed reset check-scripts
+.PHONY: install lint test demo primary secondary leave-demo chaos-demo escalate-demo reliability smoke mock seed reset check-scripts web web-data eval eval-baseline eval-injection agreement docker-build docker-run deploy
 
 PRIMARY_TASK := Find the latest invoice from Acme Corp in the mail app, extract amount and due date, enter it into the finance system, and confirm it is saved.
 SECONDARY_TASK := Look up employee 42, get their latest payslip, and tell me their net pay.
@@ -12,8 +12,7 @@ check-scripts:
 	bash -n scripts/run_demo.sh
 
 lint: check-scripts
-	uv run ruff check agent mock_app tests cli.py || true
-	@echo "lint ok"
+	uv run ruff check agent mock_app tests evals server scripts cli.py
 
 test:
 	uv run pytest -q
@@ -52,3 +51,40 @@ smoke:
 	bash scripts/smoke_check.sh
 
 reset: seed
+
+# --- Web app -----------------------------------------------------------------
+# Live console + mock company + static site on http://127.0.0.1:8080
+web:
+	uv run uvicorn server.app:app --host 127.0.0.1 --port 8080 --reload
+
+# Static data the site uses when no server is reachable (presets, published evals)
+web-data:
+	uv run python scripts/build_web_data.py
+
+# --- Evals -------------------------------------------------------------------
+# Full suite, current agent (103 tasks x 3 trials, about $0.60 on gpt-4o-mini)
+eval:
+	uv run python -m evals.runner --k 3
+
+# The original agent for comparison: v1 prompt, no injection defenses, no idempotency keys
+eval-baseline:
+	uv run python -m evals.runner --k 3 --prompt-version v1 --defense off --idempotency off
+
+# Injection tasks with defenses off and on
+eval-injection:
+	uv run python -m evals.runner --k 5 --category injection --defense off --name injection-off
+	uv run python -m evals.runner --k 5 --category injection --defense on --name injection-on
+
+# Verifier/judge agreement for a run: make agreement RUN=evals/results/<name>
+agreement:
+	uv run python -m evals.agreement $(RUN)
+
+# --- Deploy ------------------------------------------------------------------
+docker-build:
+	docker build -t nexora .
+
+docker-run:
+	docker run --rm -p 8080:8080 --env-file .env -e NEXORA_PUBLIC=1 nexora
+
+deploy:
+	fly deploy

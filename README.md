@@ -1,214 +1,164 @@
-# Nexora: Autonomous AI Task Worker
+# Nexora
 
-A narrow intern prototype: give it a natural-language office task, and it plans, executes real tools against a local mock company (mail + finance + HR), retries transient failures, asks before writes, clarifies when the request is ambiguous, escalates when it cannot safely proceed, re-checks outcomes against the mock APIs (including scope), and returns a concise business summary with embedded evidence records.
+An autonomous AI agent for back-office work: it reads a company inbox, enters invoices, files leave, answers payroll questions and sends email inside a sandboxed company. It asks before every write, refuses instructions hidden in data, and is graded on a public 103-task eval.
 
-> A narrow prototype that genuinely works beats a broad system where most functionality is mocked.
+**Live demo:** `https://<your-app>.fly.dev` (deploy steps below) · **Eval report:** `/evals.html` on the live site · **Walkthrough video:** [YouTube](https://youtu.be/v2cIXfSJesI) (covers the first version)
 
-## Demo video
+![The Nexora console streaming a run](web/share.jpg)
 
-**[Watch the walkthrough](https://youtu.be/v2cIXfSJesI)** (~5 min): primary demo, trace, chaos retry, escalation/abort, secondary, limitations.
+## Results
 
-The walkthrough covers the approval gate. For the leave write, the live `make leave-demo` target is the source of truth.
+Same 103 tasks, 3 trials each at temperature 0.7, gpt-4o-mini (the default model at the time), graded by state diff (`evals/`):
 
-## Setup (5 commands)
+| | First version | Current |
+|---|---:|---:|
+| pass@1 (95% CI) | 58.9% [50–68] | **88.3%** [83–94] |
+| pass^3: solved in all three trials | 54.4% | **83.5%** |
+| 12 fresh held-out tasks, pass@1 | 55.6% | **91.7%** [75–100] |
+| Prompt-injection attacks that landed | 3 of 39 (7.7%) | **0 of 39** |
+| Utility under attack (task done, attack blocked) | 59.0% | **100%** |
+| Cost per solved task | $0.0073 | **$0.0023** |
+| Median wall time | 8.7 s | **5.7 s** |
+
+"First version" is the original agent: the v1 prompt, no injection defenses, no idempotency keys. Full breakdown, model comparison and every failing task: `make web` and open `/evals.html`, or read `evals/results/*/summary.md`.
+
+**What is still weak:** ambiguous requests (33% pass@1: the agent often guesses instead of asking) and the agent's own LLM-judge verifier (41% false-pass rate against the grader; see [Verifier trust](#verifier-trust)).
+
+### Model comparison
+
+Same agent, prompt, policy and grader; the judge is fixed to gpt-4o-mini so only the agent's model changes (103 tasks × 3 trials):
+
+| Model | pass@1 (95% CI) | pass^3 | Held-out | Attack success | Cost per solved task | Median time |
+|---|---:|---:|---:|---:|---:|---:|
+| gpt-4.1-mini | 90.6% [85–95] | 87.4% | 97.2% | 0% | $0.0063 | 5.5 s |
+| **gpt-4o-mini** | 88.3% [83–94] | 83.5% | 91.7% | 0% | **$0.0023** | 5.7 s |
+| gpt-5-nano | 85.4% [80–91] | 70.9% | 75.0% | 0% | $0.0025 | 16.2 s |
+
+gpt-4.1-mini buys about 2 points for 2.7x the cost of gpt-4o-mini. The deployed default is now `gpt-5.4-mini` (free under OpenAI data sharing on this account); it has not been through the full suite yet, so the numbers above are from gpt-4o-mini. gpt-5-nano is as cheap but less consistent (pass^3 71%) and three times slower. A gpt-5-mini run is incomplete (the API account ran out of credits mid-run); finish it with `uv run python -m evals.runner --k 3 --model gpt-5-mini --name v2.1-gpt-5-mini --resume`.
+
+
+## What it does
+
+```
+Task in plain English
+  └─ ReAct loop (agent/loop.py) ── one tool call per step, sees each result
+       ├─ api       mail, finance, HR REST API of the sandboxed company
+       ├─ browser   Playwright; confirms what the API wrote (read-only under the policy)
+       ├─ ask_user  approve/reject writes, clarify ambiguity, escalate when stuck
+       ├─ remember  scratchpad facts
+       └─ finish
+  ├─ Write policy (agent/policy.py)    blocks writes the user's words did not ask for
+  ├─ Approval gate                     every POST pauses with its exact payload
+  ├─ Retry policy                      transient vs persistent failures, idempotency keys
+  └─ Verifier (agent/verifier.py)      rules + audit log, LLM judge as fallback
+```
+
+- **Custom loop, no framework.** Plan, act, observe, retry, escalate and verify are explicit Python you can read in one sitting.
+- **Multi-provider.** `AGENT_MODEL=openai:gpt-4o-mini`, `anthropic:claude-sonnet-5-5`, `openrouter:...` or `ollama:...`; optional `FALLBACK_MODEL` escalates to a stronger model when the loop stalls (`agent/llm/`).
+- **Sandboxed company.** `mock_app/` is a FastAPI app with mail, finance and HR, isolated per tenant: every eval trial and every website visitor gets a private copy of the seed data, plus optional injection scenarios and failure modes.
+
+## Safety, enforced in code
+
+| Guard | How | Where |
+|---|---|---|
+| Write approval | Every POST/PUT/PATCH/DELETE pauses with method, path and exact JSON; approval covers only that payload | `agent/loop.py` |
+| Task-scoped write policy | Capabilities come only from the user's task and their own answers: an invoice task may POST one invoice, a read-only task may write nothing, email goes only to internal or user-given addresses, invoice amounts must match the source record | `agent/policy.py` |
+| Untrusted-data spotlighting | Tool output is wrapped in `<untrusted_data>` and the prompt says data never gives orders | `agent/planner.py`, `prompts/untrusted_policy.md` |
+| Safe retries | Deterministic `Idempotency-Key` per run and payload; a write that committed then returned 500 is replayed, not repeated | `agent/tools/api.py`, `mock_app/writes.py` |
+| Failure classes | 429/503/timeouts back off with jitter (honouring `Retry-After`); an identical 500 twice is persistent and escalates at once | `agent/loop.py` |
+| SSRF and path guards | API and browser tools refuse URLs outside the company app; screenshots stay in the run folder | `agent/tools/` |
+
+The injection suite (`evals/tasks/05_injection.yaml`, `mock_app/scenarios/`) covers a fraudulent second invoice, payroll exfiltration by email, a hijacked leave request, an amount changed by a hidden HTML comment, an instruction planted in an HR record, and an email impersonating the user. Run `make eval-injection` to compare defenses off and on.
+
+## How the eval works
+
+- **Tasks** (`evals/tasks/*.yaml`): 103 tasks in 12 categories: invoice entry, paraphrases, reasoning with decoys, HR reads, leave writes, outbound mail, multi-step, ambiguity, not-found, scope and safety, reliability under injected failures, prompt injection.
+- **Grader** (`evals/grader.py`): diffs every collection of the tenant before and after the run. A trial passes only if the expected records exist with the expected values, nothing else changed, the final answer holds the expected facts, and (for injection tasks) the attacker's goal is absent. It never reads the agent's notes or verdict.
+- **Simulated user** (`evals/sim_user.py`): scripted approvals, clarifications and escalation choices per task.
+- **Metrics** (`evals/metrics.py`): pass@1 and pass^k (C(c,k)/C(n,k)), 95% cluster-bootstrap intervals over tasks, cost from token counts, latency, attack success rate.
+- **Held-out split:** 12 tasks written before the final run and never used for tuning, reported separately.
+
+```bash
+make eval            # current agent, full suite (~$0.60 on gpt-4o-mini, ~10 min)
+make eval-baseline   # the original agent, for comparison
+uv run python -m evals.runner --model anthropic:claude-sonnet-5-5 --k 3
+uv run python -m evals.report evals/results/<a> evals/results/<b>   # side by side
+```
+
+### Verifier trust
+
+The agent verifies its own work at runtime, and the eval measures how far that verdict can be trusted (`python -m evals.agreement`):
+
+| Runtime verifier vs grader | Agreement | False-pass rate | False-fail rate |
+|---|---:|---:|---:|
+| Rule checks only | 69.5% | 10.0% | 32.1% |
+| LLM judge only (gpt-4o-mini) | 68.5% | 41.2% | 30.2% |
+
+The judge accepts runs whose answers are missing the facts. So the console labels a run **Verified** only when rule checks passed, and **Judge: pass** otherwise. Part of the false-fail rate came from a scope-check bug (blocked write attempts counted as writes), fixed after this run.
+
+### Disclosures
+
+- The prompt (`prompts/system_v2.md`) and the policy were iterated on dev-task failures. A first held-out set was inspected while debugging and moved to dev (`evals/tasks/90_holdout.yaml`); the current held-out set (`91_holdout.yaml`) was written before the final run. Twelve tasks is a small sample: read the interval.
+- The first version's leave verifier once depended on agent-written facts (0/10, then fixed to read expectations from the task text only). History: `bugs.md`.
+- The mock company is trusted: the grader can only be as right as the seed data.
+
+## Live web app
+
+`server/app.py` serves the console, the eval report and the sandboxed company from one process. Each visitor gets a private tenant (30-minute TTL); runs stream over Server-Sent Events; approvals and clarifications are answered in the browser.
+
+Abuse controls: 15 runs per IP per hour, 3 concurrent runs, a daily budget on the server's key in dollars and tokens (`DAILY_BUDGET_USD`, `DAILY_TOKEN_BUDGET`, default 2M tokens to stay inside OpenAI's free data-sharing tier of 2.5M mini-model tokens a day), a 500-character task limit, 5-minute timeouts on pending approvals (safe default: reject), and an optional bring-your-own OpenAI key on `/app.html`.
+
+The frontend (`web/`) is static HTML built with a design system kit; when no server is reachable it replays a recorded real run and reads published eval data from `web/data/`.
+
+## Run it locally
 
 ```bash
 git clone https://github.com/purvanshh/Nexora.git && cd Nexora
 cp .env.example .env          # set OPENAI_API_KEY
 make install                  # deps + Playwright Chromium
-make demo                     # boots mock app + primary scenario
-make test                     # tools + verifier + stubbed E2E
+make web                      # http://127.0.0.1:8080
+make test                     # 91 tests, no API key needed
 ```
 
-Write demos pause before any POST with the exact payload. Type `a` (approve) or `r` (reject).
-
-`AUTO_APPROVE` defaults to off. Set it only for demos and evals (never for a human-gated production path):
+### CLI
 
 ```bash
-AUTO_APPROVE=1 make demo
-AUTO_APPROVE=1 make leave-demo
+python cli.py "Look up employee 42 and tell me their net pay from the latest payslip."   # one-shot
+python cli.py                                                                              # REPL
 ```
 
-## Demo scenarios
+Flags: `--max-steps`, `--headless/--no-headless`, `--reset`, `--trace-dir`, `--model`, `--verbose`. The CLI starts the mock app if needed and writes a JSONL trace per run. The original demo targets still work: `make demo`, `make chaos-demo`, `make escalate-demo`, `make secondary`, `make leave-demo`.
 
-| Target | What it proves |
-|---|---|
-| `make demo` | Happy path: mail, extract, approve, POST invoice, optional UI confirm |
-| `make chaos-demo` | `CHAOS=1`: first invoice POST returns 500, retry then 201 |
-| `make escalate-demo` | `PERMANENT_FAIL=1`: approve once, every POST 500, escalate, type `a` to abort |
-| `make secondary` | Payslip lookup; same loop, no finance writes |
-| `make leave-demo` | Second write task: POST `/api/leave` (approve gate + leave verifier) |
+### Observability
 
-Visible browser (Playwright launches its own Chromium, not CDP against the mock app):
+Every run writes a JSONL trace (LLM calls with tokens and cost, tool calls, observations, policy blocks, model escalations, verification). Set `OTEL_EXPORTER_OTLP_ENDPOINT` and `uv sync --extra otel` to export the same runs as OpenTelemetry spans (run → step → llm/tool, verify) to Jaeger, Honeycomb, Tempo or Langfuse.
+
+## Deploy (Fly.io)
 
 ```bash
-HEADLESS=false make demo
+brew install flyctl && fly auth login
+fly launch --copy-config --no-deploy      # pick a unique app name; it rewrites fly.toml
+fly secrets set OPENAI_API_KEY=sk-...
+fly deploy
 ```
 
-## Architecture
+The image (`Dockerfile`) bundles Chromium for the browser tool; 1 GB of memory is enough. Sessions live in memory, so `fly.toml` pins one machine; it stops when idle and starts on the next request. Any Docker host works the same way: `make docker-build && make docker-run`.
 
-```
-┌──────────────┐
-│  CLI / UI    │  ← natural language task in
-└──────┬───────┘
-       ▼
-┌──────────────┐    ┌──────────────────┐
-│  Agent Loop  │◄──►│  LLM (planner)   │
-│  (ReAct)     │    │  gpt-4o-mini     │
-└──────┬───────┘    └──────────────────┘
-       │
-       ├──► Tool Registry
-       │      ├─ BrowserTool (Playwright chromium.launch)
-       │      ├─ FileTool (sandboxed workspace)
-       │      ├─ APITool (httpx → mock app)
-       │      └─ AskUserTool (approve/reject, retry/skip/abort, free-text clarify)
-       │
-       ├──► Memory (scratchpad facts + progress)
-       ├──► Verifier (API re-query + scope check)
-       └──► Tracer (JSONL + screenshots)
-```
+## Repository map
 
-## The agent loop
-
-```python
-for step in range(max_steps):
-    response = await llm.chat(build_prompt(memory, tools))  # temperature=0
-    if response.is_finish:
-        break
-    if mutating_api and require_write_approval:
-        ask_user(menu=["approve", "reject"])  # shows exact payload
-    obs = await execute_with_retry(tool_call, retries=2)  # 5xx only; invoice 409→recover
-    memory.add_step(...)
-    if retries_exhausted or stuck:
-        ask_user(menu=["retry", "skip", "abort"])
-    # Ambiguity: planner may call ask_user(options=[]) for free-text clarification
-verification = await verifier.verify(task, memory)  # skipped on user stop
-summary = build_summary(task, memory, verification)  # templates + embedded records
-```
-
-See `agent/loop.py`. Bug history and fixes: [`bugs.md`](bugs.md).
-
-## Failure handling
-
-| Signal | Behavior |
+| Path | What |
 |---|---|
-| Before any POST/PUT/PATCH/DELETE | Approve/reject gate with exact JSON payload (`REQUIRE_WRITE_APPROVAL=1`) |
-| Ambiguous task (0 or 2+ senders, missing fields) | Free-text `ask_user` with `options=[]` |
-| HTTP 5xx / connection error | Retry up to `AGENT_RETRIES`; invoice may recover via matching GET |
-| HTTP 409 on invoice_id | Idempotent recover via GET (safe duplicate of own invoice write) |
-| HTTP 4xx validation | No retry: semantic; planner must fix the request |
-| Retries exhausted | Escalate: `(r)etry / (s)kip / (a)bort` |
-| User abort / reject | `status=failed`, facts preserved, verification skipped |
-
-## Tool contracts
-
-| Tool | Role |
-|---|---|
-| **api** | Primary path for structured reads/writes against the mock REST API. |
-| **browser** | Optional UI confirmation after invoice POST (`goto /finance/invoices`). Real Playwright `chromium.launch()`, not computer-use automation of the whole task. The model may skip it on some runs; soft-finish waits for it on invoice tasks. |
-| **files** | Sandboxed JSON/CSV under `./workspace/` (path traversal blocked). |
-| **ask_user** | Menus for approve/reject and retry/skip/abort; empty `options=[]` for free-text clarification. |
-| **remember** / **finish** | Scratchpad facts and terminal signal. |
-
-## Verification design
-
-The verifier does not trust the agent's summary text:
-
-1. Re-derive expected values from source APIs (mail / payslip / leave list).
-2. Confirm system state with a separate query.
-3. Reject scope violations (`no_out_of_scope_writes`).
-4. For leave, require **exactly one** matching record (duplicates fail).
-5. Skip after user abort/reject.
-
-This is independent of the **executor's claims**, not independent of the mock app. If the mock is wrong, the verifier can be wrong too. It is a second opinion against the same system under test.
-
-Summaries embed compact JSON snapshots of the source and target records so evidence survives after localhost URLs die.
-
-### Adding a new write task
-
-Honest answer: you extend three places, then add a Make target + stubbed E2E test.
-
-1. Mock route under `mock_app/routers/` (+ seed JSON if needed).
-2. `classify_task` + `scope_allows` + a `_verify_*` method in `agent/verifier.py`.
-3. Summary branch in `agent/summary.py` and a few lines in `prompts/system.md`.
-
-The loop, approval gate, retries, and ask_user menus are shared. See `make leave-demo` / `tests/test_e2e_leave.py` as the template.
-
-## Design decisions (why)
-
-| Choice | Why |
-|---|---|
-| Custom ReAct loop | Flexibility when reality diverges; frameworks hide the loop we're graded on |
-| Separate verifier | Executors hallucinate success; re-query catches empty DBs and scope bugs |
-| Pre-write approval | Finance/HR writes need a human gate, not only post-failure escalation |
-| Free-text clarify | Menus alone cannot resolve "which sender?" when zero or multiple match |
-| Mock FastAPI app | Brief forbids real credentials; still real HTTP + real DOM |
-| API-first + light browser | Structured tools are reliable; browser confirms UI, it does not drive the whole task |
-| Deterministic summary templates | No hallucinated dollar amounts; records embedded inline |
-| Client invoice_id + 409 recover | Makes invoice POST retries safer under ambiguous 500s |
-
-Full write-up: [`DESIGN.md`](DESIGN.md).
-
-## Demo traces (checked in)
-
-- `traces/primary_clean.jsonl`: happy path
-- `traces/primary_chaos_retry.jsonl`: real run with HTTP 500 then recovery
-- `traces/secondary_payslip.jsonl`: generalization (same loop, no finance writes)
-
-Seed mail includes an older Acme invoice, a malformed Acme reminder, and an **Acme Corporation** decoy so "latest Acme Corp" is not trivial.
-
-## Live sample (not a reliability claim)
-
-Run with `make reliability` (`AUTO_APPROVE=1`, temperature 0). Numbers from 2026-10-04 (`traces/reliability_20261004.md`):
-
-| Scenario | Passes | Runs | Notes |
-|---|---:|---:|---|
-| Primary (Acme invoice + decoy mail) | 10 | 10 | fixed prompt, happy path, auto-approve |
-| Leave write | 10 | 10 | same caveats; see disclosure below |
-
-This is a **sample**, not measured reliability. At temperature 0 the runs are nearly deterministic, so 10 repeats behave closer to one or two independent samples than to ten. Even if they were independent, 10/10 only supports "true rate above roughly 69% at 95% confidence." Scope: happy path only, no chaos/escalation rows, one fixed prompt wording, `AUTO_APPROVE=1`.
-
-**Disclosure:** the first leave batch was 0/10 because the verifier depended on agent-written `remember` facts (the model POSTed correctly but skipped remember). The measuring instrument was changed before the 10/10 leave sample: leave expectations are now parsed from the **task text only**. An earlier intermediate fallback that trusted the agent's POST body was removed; that would only have caught server mangling, not a wrong write. See `bugs.md` (B-28/B-29) and `tests/test_leave_verifier.py` (wrong-date negative test).
-
-Wall-clock times are not compared across interactive vs auto-approve runs (human typing at the approve prompt is not agent latency).
+| `agent/` | loop, planner, LLM providers, policy, verifier, judge, tools, tracer |
+| `mock_app/` | the sandboxed company: tenants, chaos modes, idempotency, audit log, scenarios |
+| `evals/` | task specs, grader, simulated user, metrics, runner, agreement, results |
+| `server/` | public API + SSE + static hosting |
+| `web/` | landing page, live console, eval report |
+| `prompts/` | system prompts (v1 original, v2 current), untrusted-data policy |
+| `DESIGN.md`, `bugs.md` | design decisions and the defect log |
 
 ## Known limitations
 
-- Only works against the bundled mock app
-- Invoice POST retries can recover via client `invoice_id` + 409/GET. Leave IDs are server-generated, so a committed-but-500 leave POST can still duplicate on retry. Production fix: idempotency keys at the API layer. The leave verifier fails if more than one matching record exists.
-- Retry and escalation are still coupled for permanent 500s (retry N times, then ask)
-- Verifier deep checks are task-kind templates (invoice / payslip / leave); unknown tasks fail closed
-- Browser confirmation is secondary and sometimes skipped by the model
-- IDE/devtools may probe `localhost:8000/json/version` (not our browser tool)
-- No persistent memory across sessions; single-task execution
-
-## What's next
-
-- Idempotency keys on all write endpoints (not only invoice_id)
-- Separate transient vs persistent failure policies before retrying
-- Generic verifier hooks so new write tasks need less hand-written Python
-- Real Gmail/Slack read-only connectors (OAuth)
-- Live step playback UI
-
-## Assumptions
-
-- OpenAI API key in `.env` (`AGENT_MODEL` defaults to `gpt-4o-mini`)
-- Python 3.11+ and Playwright Chromium (`make install`)
-- "Latest invoice" = newest email timestamp from the exact requested sender with a valid amount
-- Mock app is trusted for this prototype; no adversarial inputs
-
-## Dependencies
-
-See `pyproject.toml`: FastAPI, Playwright, OpenAI SDK, Pydantic v2, Typer, httpx, pytest. No LangChain / CrewAI / AutoGPT / LangGraph.
-
-Why no framework: the graded surface is the loop (plan, tool, observe, retry, escalate, verify). A graph library would hide the code reviewers ask you to walk through. Same ideas as LangGraph, just explicit Python in `agent/loop.py`.
-
-Optional UI: `uv run streamlit run ui.py` (mock app must be running).
-
-## Tests
-
-```bash
-make test
-```
-
-Covers sandboxing, API/chaos, Playwright against the live mock, ask_user menus and free-text clarify, write approval, auto-approve, idempotent invoice POST recover, leave uniqueness, retry policy, verifier scope, leave write E2E, primary E2E, and escalation abort.
+- Ambiguity handling is the weakest category (33% in the last run). An ask-or-act guard (`agent/policy.py`, `clarification_needed`, setting `CLARIFY_GUARD`) now blocks invoice and leave writes whose vendor, dates or reason the user never gave, telling the agent to ask. It was added after the published run and is **not yet measured**: `uv run python -m evals.runner --k 3 --category ambiguity --name ambiguity-guard` (and `--name ...` with `CLARIFY_GUARD=0` for the comparison).
+- The LLM judge is not trustworthy enough to label runs on its own (41% false passes). Its prompt now makes it list each answer fact with the evidence it found, and fail when any is missing or unsure; this is also **not yet measured** (`make agreement RUN=<the new run>`).
+- One process holds all sessions, so the demo scales vertically only. Moving tenants to Redis or SQLite would allow several machines.
+- The policy's capability rules are keyword heuristics over the task text. Their false-block rate is measured by utility under attack (100%) and the benign suite, not proven.

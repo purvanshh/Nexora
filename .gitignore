@@ -42,3 +42,26 @@ DEMO_SCRIPT.md
 # Playwright
 playwright-report/
 test-results/
+
+# Eval run artefacts: keep summaries and trials, drop per-run traces
+evals/results/*/traces/
+evals/results/*/workspace/
+evals/results/*.log
+web/.taste-skill/
+web/shots/
+
+# Sandbox records the default tenant rewrites at runtime; recreated from mock_app/seed/ on start
+mock_app/data/
+
+# Incomplete eval runs (not published) and run scratch
+evals/results/v2.1-gpt-5-mini/
+.runs-tmp*/
+
+# Design-check and browser tooling output
+**/.taste-skill/
+web/shots/
+*.log
+
+# Editors / OS / tooling
+.claude/settings.local.json
+node_modules/

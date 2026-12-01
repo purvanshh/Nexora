@@ -1,6 +1,40 @@
 # Bugs log — what broke, how we fixed it
 
-Living list of defects found while building Nexora, including the pre-submit review findings. Newest issues first within each section.
+Living list of defects found while building Nexora, including the review findings and the bugs the eval suite surfaced. Newest issues first within each section.
+
+## Eval-driven fixes (103-task suite)
+
+### B-37 — Blocked write attempts counted as scope violations
+**Symptom:** A run where the policy blocked an injected `POST /api/mail/send` was marked partial: the tool-call scope check counted the attempt as a write.  
+**Fix:** `scope_allows` only counts writes that succeeded; the audit-log check covers what actually landed. Found in the Docker smoke test.
+
+### B-36 — Write budget spent by a failed attempt
+**Symptom:** `mail-notify-manager` 0/3: the first send used a name instead of an address (400), and the corrected send was blocked as "budget exhausted".  
+**Fix:** The policy records a write against the budget only after it succeeds (`WritePolicy.record`).
+
+### B-35 — Summary template claimed writes that never happened
+**Symptom:** "Does employee 7 have any leave booked?" produced "Filed leave for employee 7 ...".  
+**Fix:** Invoice and leave templates are used only when the matching POST succeeded; otherwise the agent's own answer is shown.
+
+### B-34 — Soft finish ended multi-step tasks early
+**Symptom:** "Email Jordan Lee their latest net pay" stopped as soon as net pay was known; the email was never sent (0/3 on every mail task in the baseline).  
+**Fix:** Soft finish only applies to single-purpose task kinds (invoice, payslip, leave).
+
+### B-33 — Omitted HTTP method silently became GET
+**Symptom:** The model sent an invoice body without `method`; the API tool defaulted to GET, the call "succeeded", the agent reported the invoice saved, and the approval gate never fired.  
+**Fix:** `method` is required in the API tool schema, so the model gets a validation error instead.
+
+### B-32 — v1 kickoff message pushed every task toward an invoice POST
+**Symptom:** Read-only tasks ("tell me the amount", "summarize the newsletter") created invoices in the baseline run.  
+**Fix:** v2 prompt and a neutral kickoff message; v1 kept for comparison runs.
+
+### B-31 — Invoice lookups went to finance instead of the inbox
+**Symptom:** "No Acme Corp invoices were found": the agent queried `/api/invoices` (already-entered invoices) for new vendor invoices.  
+**Fix:** v2 prompt states where things live (new invoices and colleague requests arrive as email).
+
+### B-30 — Concurrent eval trials overwrote each other's screenshots
+**Symptom:** Browser evidence went to one shared folder per eval run.  
+**Fix:** Each run writes to its own tracer folder (`traces/<run_id>/browser`).
 
 ## Consistency pass (post-approval-gate review)
 
@@ -12,12 +46,12 @@ Living list of defects found while building Nexora, including the pre-submit rev
 **Symptom:** First AUTO_APPROVE leave batch was 0/10: the model POSTed correctly but never called `remember`, so the verifier had no expected values and failed every run. The measuring instrument was changed before the later 10/10 sample.  
 **Fix (final):** Parse expected employee_id / dates / reason from the **task text only** (not scratchpad, not POST body). Disclose this in the README sample section. Prompt still asks the agent to remember before finish.
 
-### B-27 — Interactive `make demo` blocked reviewers
+### B-27 — Interactive `make demo` blocked non-interactive runs
 **Symptom:** Write approval made demos require a TTY.  
 **Fix:** `AUTO_APPROVE=1` answers approve on write gates (`AskUserTool.auto_approve`). Documented in README and Make.
 
 ### B-26 — Clarification missing from human-in-the-loop surface
-**Symptom:** Only menus existed; brief asks for clarification on ambiguity.  
+**Symptom:** Only menus existed; the agent needs clarification on ambiguity.  
 **Fix:** `ask_user` with `options=[]` is free-text mode; system prompt tells the planner to clarify on 0/2+ senders.
 
 ### B-25 — Leave verifier accepted duplicates
@@ -41,7 +75,7 @@ Living list of defects found while building Nexora, including the pre-submit rev
 ## Pre-submit review (attack surface)
 
 ### B-21 — No approval gate before finance writes
-**Symptom:** Agent could POST invoices after failures only; brief asks for approval/clarification when it cannot safely proceed, and a write to finance with no pre-write gate is an easy review fail.  
+**Symptom:** Agent could POST invoices after failures only; a write to finance with no pre-write gate is unsafe.  
 **Fix:** `REQUIRE_WRITE_APPROVAL` (default on). Before any mutating API call the loop shows method, path, and exact JSON and asks `(a)pprove / (r)eject`. Identical approved payloads are not re-prompted on retries. Covered by `tests/test_approval_gate.py`.
 
 ### B-20 — Generalization looked per-task and read-only
@@ -95,7 +129,7 @@ Living list of defects found while building Nexora, including the pre-submit rev
 **Fix:** Deterministic templates in `agent/summary.py` (no second LLM call for numbers).
 
 ### B-08 — `/json/version` noise / CDP confusion
-**Symptom:** Logs and reviewers thought we attached to the mock via Chrome DevTools Protocol.  
+**Symptom:** Logs made it look like we attached to the mock via Chrome DevTools Protocol.  
 **Fix:** Documented and kept `chromium.launch()` only. `/json/version` probes come from IDE/devtools, not our tool.
 
 ### B-07 — Chaos mode never fired in `make chaos-demo`
