@@ -37,7 +37,8 @@ class FileTool(Tool):
     def _resolve(self, rel: str) -> Path:
         # Block path traversal: resolved path must stay under workspace
         candidate = (self.workspace / rel).resolve()
-        if not str(candidate).startswith(str(self.workspace)):
+        # is_relative_to, not a string prefix: "/ws-evil" starts with "/ws" but is outside it.
+        if not candidate.is_relative_to(self.workspace):
             raise PermissionError(f"Path escapes sandbox: {rel}")
         return candidate
 
