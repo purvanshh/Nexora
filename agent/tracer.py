@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
 from agent.models import Observation, RunResult, ToolCall
+from agent.otel import maybe_otel_bridge
 
 
 class Tracer:
@@ -20,6 +22,14 @@ class Tracer:
         self.run_dir.mkdir(parents=True, exist_ok=True)
         self.path = self.trace_dir / f"{self.run_id}.jsonl"
         self._fh = self.path.open("a", encoding="utf-8")
+        self._listeners: list[Callable[[dict[str, Any]], None]] = []
+        self._otel = maybe_otel_bridge()
+        if self._otel is not None:
+            self._listeners.append(self._otel.on_event)
+
+    def subscribe(self, listener: Callable[[dict[str, Any]], None]) -> None:
+        """Receive every event as it is written (live UI streaming, OTel export)."""
+        self._listeners.append(listener)
 
     def _emit(self, event_type: str, **payload: Any) -> None:
         record = {
@@ -30,6 +40,11 @@ class Tracer:
         }
         self._fh.write(json.dumps(record, default=str) + "\n")
         self._fh.flush()
+        for listener in self._listeners:
+            try:
+                listener(record)
+            except Exception:  # noqa: BLE001 - observers must never break a run
+                pass
 
     def log_run_start(self, task: str, model: str) -> None:
         self._emit("run_start", task=task, model=model)
@@ -40,6 +55,9 @@ class Tracer:
         prompt_tokens: int,
         completion_tokens: int,
         latency_ms: int,
+        *,
+        model: str = "",
+        cost_usd: float | None = None,
     ) -> None:
         self._emit(
             "llm_call",
@@ -47,6 +65,8 @@ class Tracer:
             prompt_tokens=prompt_tokens,
             completion_tokens=completion_tokens,
             latency_ms=latency_ms,
+            model=model,
+            cost_usd=cost_usd,
         )
 
     def log_thought(self, step: int, text: str, tool_call: ToolCall | None) -> None:
@@ -100,9 +120,12 @@ class Tracer:
             total_steps=len(result.steps),
             total_ms=total_ms,
             summary=result.summary,
+            usage=result.usage.model_dump(),
         )
 
     def close(self) -> None:
+        if self._otel is not None:
+            self._otel.close()
         self._fh.close()
 
     def __enter__(self) -> Tracer:

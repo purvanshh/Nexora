@@ -54,6 +54,8 @@ class RunResult(BaseModel):
     ended_at: datetime
     user_aborted: bool = False
     """True when the human chose abort after escalation (expected failure path)."""
+    usage: Usage = Field(default_factory=lambda: Usage())
+    run_id: str = ""
 
 
 class LLMResponse(BaseModel):
@@ -66,6 +68,34 @@ class LLMResponse(BaseModel):
     prompt_tokens: int = 0
     completion_tokens: int = 0
     latency_ms: int = 0
+    model: str = ""
+    cost_usd: float | None = None
+
+
+class Usage(BaseModel):
+    """Token + cost accounting for one run (summed over planner calls)."""
+
+    llm_calls: int = 0
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    cost_usd: float | None = 0.0
+    llm_latency_ms: int = 0
+    models: list[str] = Field(default_factory=list)
+    model_escalated: bool = False
+    policy_blocks: int = 0
+
+    def add(self, resp: LLMResponse) -> None:
+        self.llm_calls += 1
+        self.prompt_tokens += resp.prompt_tokens
+        self.completion_tokens += resp.completion_tokens
+        self.llm_latency_ms += resp.latency_ms
+        if resp.model and resp.model not in self.models:
+            self.models.append(resp.model)
+        if resp.cost_usd is None or self.cost_usd is None:
+            # Unknown price for any call makes the total unknown, not understated.
+            self.cost_usd = None if resp.model else self.cost_usd
+        else:
+            self.cost_usd += resp.cost_usd
 
 
 class RememberArgs(BaseModel):
@@ -75,3 +105,6 @@ class RememberArgs(BaseModel):
 
 class FinishArgs(BaseModel):
     summary: str
+
+
+RunResult.model_rebuild()
