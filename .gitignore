@@ -65,3 +65,5 @@ web/shots/
 # Editors / OS / tooling
 .claude/settings.local.json
 node_modules/
+.vercel
+.env*
