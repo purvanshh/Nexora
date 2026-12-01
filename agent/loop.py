@@ -4,15 +4,25 @@ from __future__ import annotations
 
 import asyncio
 import json
+import random
 from datetime import UTC, datetime
 from typing import Any
 from uuid import uuid4
 
 from agent.config import Settings, get_settings
 from agent.health import check_mock_app
+from agent.llm import make_llm
 from agent.memory import Memory
-from agent.models import LLMResponse, Observation, RunResult, ToolCall, VerificationResult
-from agent.planner import LLMClient, OpenAILLMClient, build_prompt
+from agent.models import (
+    LLMResponse,
+    Observation,
+    RunResult,
+    ToolCall,
+    Usage,
+    VerificationResult,
+)
+from agent.planner import LLMClient, build_prompt
+from agent.policy import WritePolicy, clarification_needed
 from agent.summary import build_summary
 from agent.tools.ask_user import APPROVAL_OPTIONS, MENU_OPTIONS
 from agent.tools.registry import ToolRegistry, get_default_registry
@@ -166,6 +176,39 @@ async def _try_idempotent_recover(
     )
 
 
+_TRANSIENT_STATUS = frozenset({408, 425, 429, 502, 503, 504})
+
+
+def failure_class(obs: Observation) -> str:
+    """Classify a failed observation: transient | ambiguous | semantic.
+
+    transient  - 429/502/503/504/timeouts/connection errors: back off and retry.
+    ambiguous  - plain 500: might be a blip, might be a persistent fault. Retry
+                 once; an identical second 500 is treated as persistent.
+    semantic   - 4xx: the request itself is wrong; retrying cannot help.
+    """
+    status = None
+    if obs.data and isinstance(obs.data.get("status_code"), int):
+        status = int(obs.data["status_code"])
+    if status is None:
+        return "transient" if is_retryable(obs) else "semantic"
+    if status in _TRANSIENT_STATUS:
+        return "transient"
+    if 500 <= status < 600:
+        return "ambiguous"
+    return "semantic"
+
+
+def _backoff_seconds(attempt: int, obs: Observation) -> float:
+    retry_after = (obs.data or {}).get("retry_after")
+    if retry_after:
+        try:
+            return min(float(retry_after), 5.0)
+        except ValueError:
+            pass
+    return min(0.25 * (2**attempt), 4.0) * (0.5 + random.random())
+
+
 async def execute_with_retry(
     registry: ToolRegistry,
     tool_call: ToolCall,
@@ -174,38 +217,73 @@ async def execute_with_retry(
     tracer: Tracer | None = None,
     step_idx: int = 0,
 ) -> Observation:
-    """Retry identical calls only for transient errors; return 4xx immediately.
+    """Retry by failure class; return 4xx immediately.
 
-    On POST conflicts / possible committed-but-500 writes, attempt idempotent recover.
+    Transient failures back off exponentially (honouring Retry-After). An
+    ambiguous 500 is retried once; if the identical error comes back the fault
+    is treated as persistent and we stop early instead of burning every retry,
+    so the escalation path reaches the human sooner. On POST conflicts or
+    possibly-committed-but-500 writes, attempt idempotent recovery.
     """
     last: Observation | None = None
     attempts = retries + 1
+    persistent = False
+    made = 0
     for attempt in range(attempts):
+        made = attempt + 1
         obs = await registry.execute(tool_call.tool, tool_call.args)
         if obs.ok:
-            return _with_retry_meta(obs, attempts=attempt + 1, exhausted=False)
+            return _with_retry_meta(obs, attempts=made, exhausted=False)
 
         recovered = await _try_idempotent_recover(registry, tool_call, obs)
         if recovered is not None:
-            return _with_retry_meta(recovered, attempts=attempt + 1, exhausted=False)
+            return _with_retry_meta(recovered, attempts=made, exhausted=False)
 
-        last = obs
         if tracer is not None:
             tracer.log_error(step_idx, obs.error or "unknown", retry=attempt)
-        if not is_retryable(obs):
-            return _with_retry_meta(obs, attempts=attempt + 1, exhausted=False)
+        cls = failure_class(obs)
+        if cls == "semantic":
+            return _with_retry_meta(obs, attempts=made, exhausted=False)
+        if cls == "ambiguous" and last is not None and last.error == obs.error:
+            persistent = True
+            last = obs
+            break
+        last = obs
         if attempt < attempts - 1:
-            await asyncio.sleep(0.5)
+            await asyncio.sleep(_backoff_seconds(attempt, obs))
     assert last is not None
     # Final recover pass after exhausting retries (write may have landed on last try).
     recovered = await _try_idempotent_recover(registry, tool_call, last)
     if recovered is not None:
-        return _with_retry_meta(recovered, attempts=attempts, exhausted=False)
-    return _with_retry_meta(last, attempts=attempts, exhausted=True)
+        return _with_retry_meta(recovered, attempts=made, exhausted=False)
+    out = _with_retry_meta(last, attempts=made, exhausted=True)
+    if persistent:
+        data = dict(out.data or {})
+        data["persistent_failure"] = True
+        out = out.model_copy(update={"data": data})
+    return out
 
 
 def should_escalate(memory: Memory) -> bool:
     return memory.consecutive_identical_failures() or memory.consecutive_no_progress >= 3
+
+
+def _try_model_escalation(
+    llm: Any, memory: Memory, tracer: Tracer, usage: Usage, step_idx: int, reason: str
+) -> bool:
+    """Switch a RoutedLLMClient to its fallback model once. Returns True if switched."""
+    escalate = getattr(llm, "escalate_model", None)
+    if escalate is None or not escalate(reason):
+        return False
+    usage.model_escalated = True
+    memory.consecutive_no_progress = 0
+    tracer._emit(
+        "model_escalation",
+        step=step_idx,
+        reason=reason,
+        to_model=getattr(llm, "fallback_name", ""),
+    )
+    return True
 
 
 def _abort_summary(memory: Memory) -> str:
@@ -323,13 +401,19 @@ async def run(
     tracer: Tracer | None = None,
     ask_callback: Any | None = None,
     skip_health_check: bool = False,
+    api_key_override: str | None = None,
 ) -> RunResult:
     settings = settings or get_settings()
     max_steps = max_steps or settings.agent_max_steps
-    llm = llm or OpenAILLMClient(settings)
-    registry = registry or get_default_registry(settings, ask_callback=ask_callback)
+    llm = llm or make_llm(settings, api_key_override=api_key_override)
     owns_tracer = tracer is None
     tracer = tracer or Tracer(run_id=uuid4().hex[:12], trace_dir=settings.trace_dir)
+    registry = registry or get_default_registry(
+        settings,
+        ask_callback=ask_callback,
+        run_id=tracer.run_id,
+        evidence_dir=tracer.run_dir / "browser",
+    )
 
     if not skip_health_check:
         await check_mock_app(settings)
@@ -340,12 +424,25 @@ async def run(
     final_summary = ""
     aborted = False
     approved_sigs: set[str] = set()
+    usage = Usage()
+    policy = WritePolicy() if settings.injection_defense else None
+    judge_llm = None
+    if settings.verifier_judge != "off":
+        judge_settings = settings.model_copy(
+            update={"agent_model": settings.judge_model or settings.agent_model,
+                    "fallback_model": "", "temperature": 0.0}
+        )
+        judge_llm = make_llm(judge_settings, api_key_override=api_key_override)
+    verifier = Verifier(settings, judge_llm=judge_llm)
+    await verifier.mark_start()
 
     try:
         for step_idx in range(max_steps):
             # Soft finish: required facts present and a verifier pass would succeed.
             if memory.required_facts_present() and step_idx > 0:
-                soft = await Verifier(settings).verify(task, memory, summary="soft-check")
+                soft = await verifier.verify(
+                    task, memory, summary="soft-check", use_judge=False
+                )
                 if soft.passed:
                     final_summary = build_summary(task, memory, soft)
                     memory.add_step(
@@ -357,17 +454,25 @@ async def run(
                     break
 
             tools_schema = registry.openai_schemas()
-            system, messages = build_prompt(memory, tools_schema)
+            system, messages = build_prompt(
+                memory,
+                tools_schema,
+                prompt_version=settings.prompt_version,
+                defense=settings.injection_defense,
+            )
             response: LLMResponse = await llm.chat(
                 system=system,
                 messages=messages,
                 tools=tools_schema,
             )
+            usage.add(response)
             tracer.log_llm_call(
                 step_idx,
                 response.prompt_tokens,
                 response.completion_tokens,
                 response.latency_ms,
+                model=response.model,
+                cost_usd=response.cost_usd,
             )
 
             if response.is_finish:
@@ -390,6 +495,10 @@ async def run(
                         observation=obs,
                     )
                 )
+                if should_escalate(memory) and _try_model_escalation(
+                    llm, memory, tracer, usage, step_idx, "no_tool_call"
+                ):
+                    continue
                 if should_escalate(memory):
                     action = await _escalate(
                         registry=registry,
@@ -441,6 +550,35 @@ async def run(
                     reasoning=tool_call.reasoning,
                 )
 
+            # Task-scoped write policy (prompt-injection defense). Runs before the
+            # human gate so a blocked write never reaches the approval prompt.
+            decision = policy.check(tool_call, memory) if policy is not None else None
+            if settings.clarify_guard and (decision is None or decision.allowed):
+                guard = clarification_needed(tool_call, memory)
+                if not guard.allowed:
+                    decision = guard
+            if decision is not None:
+                if not decision.allowed:
+                    usage.policy_blocks += 1
+                    obs = Observation(
+                        ok=False,
+                        error=f"Blocked by task policy: {decision.reason}.",
+                        data={"policy_blocked": True},
+                    )
+                    memory.add_step(step_idx, response.thought, tool_call, obs)
+                    tracer.log_observation(step_idx, obs)
+                    tracer._emit("policy_block", step=step_idx, tool=tool_call.tool,
+                                 args=tool_call.args, reason=decision.reason)
+                    memory.mark_progress(made_progress=False)
+                    if should_escalate(memory):
+                        final_summary = (
+                            "Stopped: the agent repeatedly attempted actions outside the "
+                            f"task's scope ({decision.reason}).\n"
+                            f"Facts gathered: {memory.facts_dict()}"
+                        )
+                        break
+                    continue
+
             # Pre-write approval gate (finance / leave / any mutating API).
             if (
                 settings.require_write_approval
@@ -475,6 +613,8 @@ async def run(
             )
             memory.add_step(step_idx, response.thought, tool_call, obs)
             tracer.log_observation(step_idx, obs)
+            if policy is not None and _is_mutating_api(tool_call):
+                policy.record(tool_call, obs.ok)
 
             if tool_call.tool == "ask_user" and obs.data:
                 tracer.log_user_answer(
@@ -496,6 +636,13 @@ async def run(
             memory.mark_progress(made_progress=made)
 
             retries_exhausted = bool(obs.data and obs.data.get("retries_exhausted"))
+            # A stronger model can fix planning loops, not server outages.
+            if (
+                not retries_exhausted
+                and should_escalate(memory)
+                and _try_model_escalation(llm, memory, tracer, usage, step_idx, "stuck")
+            ):
+                continue
             if retries_exhausted or should_escalate(memory):
                 attempts = (obs.data or {}).get("attempts", "?")
                 reason = (
@@ -551,8 +698,13 @@ async def run(
                 method="skipped_abort",
             )
         else:
-            verifier = Verifier(settings)
             verification = await verifier.verify(task, memory, final_summary)
+            ju = verification.details.get("judge_usage")
+            if ju:
+                usage.prompt_tokens += ju.get("prompt_tokens", 0)
+                usage.completion_tokens += ju.get("completion_tokens", 0)
+                if usage.cost_usd is not None and ju.get("cost_usd") is not None:
+                    usage.cost_usd += ju["cost_usd"]
             final_summary = build_summary(
                 task, memory, verification, fallback=final_summary
             )
@@ -591,6 +743,8 @@ async def run(
             started_at=started,
             ended_at=ended,
             user_aborted=aborted,
+            usage=usage,
+            run_id=tracer.run_id,
         )
         tracer.log_run_end(result)
         return result
