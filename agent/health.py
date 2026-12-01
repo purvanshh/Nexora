@@ -12,7 +12,7 @@ async def check_mock_app(settings: Settings, *, timeout: float = 2.0) -> None:
     url = f"{settings.base_url}/health"
     try:
         async with httpx.AsyncClient(timeout=timeout) as client:
-            resp = await client.get(url)
+            resp = await client.get(url, headers=settings.tenant_headers)
     except Exception as exc:  # noqa: BLE001
         raise RuntimeError(
             f"Mock app unreachable at {settings.base_url} ({exc}). "

@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 
 from agent.models import Observation
 from agent.tools.base import Tool
+from agent.tools.urls import confine
 
 
 class BrowserArgs(BaseModel):
@@ -37,8 +38,10 @@ class BrowserTool(Tool):
         base_url: str,
         headless: bool = True,
         evidence_dir: Path | None = None,
+        headers: dict[str, str] | None = None,
     ) -> None:
         self.base_url = base_url.rstrip("/")
+        self.headers = dict(headers or {})
         self.headless = headless
         self.evidence_dir = Path(evidence_dir or "./traces/browser")
         self.evidence_dir.mkdir(parents=True, exist_ok=True)
@@ -58,7 +61,8 @@ class BrowserTool(Tool):
             headless=self.headless,
             args=["--disable-dev-shm-usage"],
         )
-        self._page = await self._browser.new_page()
+        context = await self._browser.new_context(extra_http_headers=self.headers or None)
+        self._page = await context.new_page()
         return self._page
 
     async def close(self) -> None:
@@ -92,9 +96,11 @@ class BrowserTool(Tool):
             await playwright.stop()
 
     def _abs_url(self, url: str) -> str:
-        if url.startswith("http"):
-            return url
-        return f"{self.base_url}{url}"
+        """Confine navigation to the mock app origin and path (no SSRF, no `..` escapes)."""
+        try:
+            return confine(self.base_url, url)
+        except ValueError as exc:
+            raise ValueError(f"Refusing to navigate outside the company app: {url}") from exc
 
     async def _auto_screenshot(self) -> str | None:
         if self._page is None:
@@ -114,7 +120,9 @@ class BrowserTool(Tool):
 
             if args.action == "goto":
                 if not args.url:
-                    return Observation(ok=False, error="url required for goto", duration_ms=_ms(started))
+                    return Observation(
+                        ok=False, error="url required for goto", duration_ms=_ms(started)
+                    )
                 resp = await page.goto(self._abs_url(args.url), timeout=args.timeout_ms)
                 title = await page.title()
                 text = await page.inner_text("body")
@@ -156,7 +164,11 @@ class BrowserTool(Tool):
                 await page.wait_for_selector(args.selector, timeout=args.timeout_ms)
                 data["waited_for"] = args.selector
             elif args.action == "screenshot":
-                out = Path(args.path) if args.path else self.evidence_dir / "manual.png"
+                # Only a bare filename is honoured; output stays in the evidence dir.
+                name = Path(args.path).name if args.path else "manual.png"
+                if not name.endswith(".png"):
+                    name += ".png"
+                out = self.evidence_dir / name
                 out.parent.mkdir(parents=True, exist_ok=True)
                 await page.screenshot(path=str(out), full_page=True)
                 evidence.append(str(out))

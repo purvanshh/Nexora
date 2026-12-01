@@ -5,6 +5,7 @@ from __future__ import annotations
 import time
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 from pydantic import BaseModel, ValidationError
 
@@ -79,16 +80,25 @@ def get_default_registry(
     *,
     ask_callback: AskCallback | None = None,
     evidence_dir: Path | None = None,
+    run_id: str | None = None,
 ) -> ToolRegistry:
     settings = settings or get_settings()
+    run_id = run_id or uuid4().hex[:12]
     registry = ToolRegistry()
     registry.register(FileTool(settings.workspace_dir))
-    registry.register(APITool(settings.mock_app_url))
+    registry.register(
+        APITool(
+            settings.mock_app_url,
+            headers=settings.tenant_headers,
+            idempotency_scope=run_id if settings.idempotency_keys else None,
+        )
+    )
     registry.register(
         BrowserTool(
             base_url=settings.mock_app_url,
             headless=settings.headless,
             evidence_dir=evidence_dir or (settings.trace_dir / "browser"),
+            headers=settings.tenant_headers,
         )
     )
     registry.register(
