@@ -1,5 +1,5 @@
 [project]
-name = "autonomous-task-worker"
+name = "nexora"
 version = "0.1.0"
 description = "Narrow autonomous AI worker that plans, executes, verifies tasks against a local mock environment"
 readme = "README.md"
@@ -17,6 +17,7 @@ dependencies = [
     "structlog>=24.4.0",
     "python-multipart>=0.0.12",
     "rich>=13.9.0",
+    "pyyaml>=6.0.3",
 ]
 
 [project.optional-dependencies]
@@ -25,8 +26,12 @@ dev = [
     "pytest-asyncio>=0.24.0",
     "ruff>=0.7.0",
 ]
-ui = [
-    "streamlit>=1.39.0",
+otel = [
+    "opentelemetry-sdk>=1.27.0",
+    "opentelemetry-exporter-otlp-proto-http>=1.27.0",
+]
+providers = [
+    "anthropic>=2.15.0",
 ]
 
 [project.scripts]
