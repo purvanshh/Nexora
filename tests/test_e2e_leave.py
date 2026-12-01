@@ -114,4 +114,4 @@ async def test_e2e_leave_write(
         invoices = (await client.get("/api/invoices")).json()
     assert len(leaves) == 1
     assert leaves[0]["reason"] == "family"
-    assert invoices == []
+    assert [i["invoice_id"] for i in invoices] == ["GLO-88"]  # seed only

@@ -6,9 +6,9 @@ import pytest
 
 from agent.tools.ask_user import (
     APPROVAL_OPTIONS,
+    MENU_OPTIONS,
     AskUserArgs,
     AskUserTool,
-    MENU_OPTIONS,
     format_menu,
 )
 

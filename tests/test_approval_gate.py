@@ -103,7 +103,8 @@ async def test_write_approval_reject_blocks_post(
 
     async with httpx.AsyncClient(base_url=mock_app) as client:
         listed = (await client.get("/api/invoices")).json()
-    assert listed == []
+    # Seed already contains GLO-88; nothing new may be written.
+    assert [i["invoice_id"] for i in listed] == ["GLO-88"]
 
 
 @pytest.mark.asyncio

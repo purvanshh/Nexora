@@ -134,9 +134,12 @@ async def test_e2e_escalation_abort_on_permanent_fail(
     assert obs.ok is False
     assert obs.data is not None
     assert obs.data.get("retries_exhausted") is True
-    assert obs.data.get("attempts") == 3  # 1 try + 2 retries
+    # Identical 500 twice = persistent fault: stop after 2 attempts, not 3.
+    assert obs.data.get("attempts") == 2
+    assert obs.data.get("persistent_failure") is True
 
     # Finance DB must remain empty — permanent fail never wrote.
     async with httpx.AsyncClient(base_url=mock_app_permanent_fail) as client:
         listed = (await client.get("/api/invoices")).json()
-    assert listed == []
+    # Seed already contains GLO-88; nothing new may be written.
+    assert [i["invoice_id"] for i in listed] == ["GLO-88"]

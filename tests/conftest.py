@@ -91,6 +91,7 @@ def settings(workspace: Path, tmp_path: Path) -> Settings:
         trace_dir=tmp_path / "traces",
         headless=True,
         chaos=0,
+        verifier_judge="off",
     )
     s.trace_dir.mkdir(parents=True, exist_ok=True)
     return s

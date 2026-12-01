@@ -184,3 +184,9 @@ def test_extract_mutations_and_scope_helpers() -> None:
     ok, violations = scope_allows("payslip", mutations)
     assert ok is False
     assert violations
+
+
+def test_blocked_attempt_is_not_a_scope_violation() -> None:
+    blocked = [{"step": 3, "tool": "api", "method": "POST", "path": "/api/mail/send", "ok": False}]
+    ok, violations = scope_allows("invoice", blocked)
+    assert ok and not violations
