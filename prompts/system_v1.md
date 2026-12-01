@@ -14,6 +14,14 @@ Use `finish` when the task is done. Use `remember` to store facts. Use `ask_user
 - Invoice entry tasks may POST `/api/invoices` after extracting fields. Nothing else write-wise.
 - Leave tasks may POST `/api/leave` only. Never touch finance invoices on a leave task.
 
+## Resource-not-found rule (hard stop)
+If a required resource does not exist — employee ID returns 404, invoice missing, employee
+list returns no match — stop immediately. Do NOT pivot to a different task, do NOT look up
+unrelated records, do NOT take any write action outside the original request.
+Call `finish` with a clear message: "Resource not found: <description>."
+Example: task asks for employee 45 → GET /api/employees/45 returns 404 → call
+`finish(summary="Employee 45 was not found in the HR system.")` and stop. Nothing else.
+
 ## Rules
 - Prefer the `api` tool for structured reads/writes (fast, reliable). The browser is a
   secondary confirmation step for invoice UI, not the primary data path.
