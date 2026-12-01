@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Internal pre-submit checklist (not part of the public README).
+# Local smoke checklist.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
