@@ -146,6 +146,15 @@ OPENAI_API_KEY=sk-... uv run --with huggingface_hub python scripts/deploy_hf.py 
 
 The script creates the Docker Space, uploads the project with the Space metadata (`deploy/huggingface/space-header.md`) on top of the README, and sets the `OPENAI_API_KEY` secret plus the server variables: `NEXORA_TRUSTED_PROXY_HOPS=1` (rate limits use the address HF's proxy appends), `NEXORA_FRAME_ANCESTORS=https://huggingface.co` (the Space page embeds the app) and the 1.5M token cap. Pick the hardware under Space settings (CPU basic works; CPU upgrade avoids sleeping). Run the script again to redeploy.
 
+### Vercel (website) + Hugging Face (backend)
+
+The static site can be served from Vercel while the agent keeps running on the Space. `vercel.json` publishes `web/` with the same security headers, and `middleware.js` proxies `/api/*`, `/mock/*` and `/healthz` to the backend, so the browser stays on one origin. Import the repository in Vercel (Framework preset: Other; the config sets the rest) and add two environment variables:
+
+- `NEXORA_EDGE_SECRET`: the same value as the Space secret of that name. The middleware sends the visitor's address with it, and the backend only trusts the address when the secret matches, so rate limits stay per visitor and direct callers cannot fake an address.
+- `NEXORA_BACKEND_URL` (optional): defaults to `https://purvanshh-nexora.hf.space`.
+
+Run progress streams with event ids, so if a proxy cuts a long run's stream the browser reconnects and resumes where it stopped.
+
 ### Render
 
 New > Blueprint > this repository. `render.yaml` defines one Docker web service on the Standard plan (Chromium needs more than the 512 MB of Free/Starter), one instance, `NEXORA_TRUSTED_PROXY_HOPS=1` and the 1.5M cap; Render asks for `OPENAI_API_KEY`.

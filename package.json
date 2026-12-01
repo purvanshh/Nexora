@@ -1,0 +1,9 @@
+{
+  "name": "nexora-web",
+  "private": true,
+  "description": "Vercel front end for Nexora: static site from web/, API proxied to the backend",
+  "type": "module",
+  "dependencies": {
+    "@vercel/functions": "3.11.1"
+  }
+}

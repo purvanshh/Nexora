@@ -256,3 +256,69 @@ def test_frame_ancestors_allowlist_replaces_deny(monkeypatch) -> None:
 
 def test_daily_token_budget_default_is_1_5m() -> None:
     assert srv.DAILY_TOKEN_BUDGET == 1_500_000 or "DAILY_TOKEN_BUDGET" in __import__("os").environ
+
+
+# --- Vercel front end: edge-signed client address and resumable event streams --------------
+
+
+def test_edge_client_ip_needs_the_shared_secret(monkeypatch) -> None:
+    monkeypatch.setenv("NEXORA_EDGE_SECRET", "edge-secret-123")
+    monkeypatch.setenv("NEXORA_TRUSTED_PROXY_HOPS", "1")
+    signed = _request(
+        {"X-Nexora-Edge-Secret": "edge-secret-123", "X-Nexora-Client-IP": "198.51.100.9",
+         "X-Forwarded-For": "76.76.21.1"},
+        peer="10.0.0.2",
+    )
+    assert srv._client_ip(signed) == "198.51.100.9"
+    # A direct caller forging the address without (or with a wrong) secret is ignored and
+    # falls through to the proxy-appended address.
+    for secret in ("", "guess"):
+        forged = _request(
+            {"X-Nexora-Edge-Secret": secret, "X-Nexora-Client-IP": "6.6.6.6",
+             "X-Forwarded-For": "203.0.113.50"},
+            peer="10.0.0.2",
+        )
+        assert srv._client_ip(forged) == "203.0.113.50"
+
+
+def test_edge_client_ip_ignored_when_backend_has_no_secret(monkeypatch) -> None:
+    monkeypatch.delenv("NEXORA_EDGE_SECRET", raising=False)
+    monkeypatch.delenv("NEXORA_TRUSTED_PROXY_HOPS", raising=False)
+    req = _request({"X-Nexora-Edge-Secret": "", "X-Nexora-Client-IP": "6.6.6.6"}, peer="10.0.0.2")
+    assert srv._client_ip(req) == "10.0.0.2"
+
+
+def test_event_stream_has_ids_and_resumes_after_last_event_id() -> None:
+    run = srv.RunState(id="r1234567890c", session_id="t_owner", task="t")
+    for i in range(4):
+        run.events.append({"seq": i, "type": "step", "n": i})
+    run.status = "success"
+    srv.runs[run.id] = run
+    try:
+        client = TestClient(srv.app)
+        full = client.get(f"/api/runs/{run.id}/events?session=t_owner").text
+        assert [ln for ln in full.splitlines() if ln.startswith("id:")] == [
+            "id: 0", "id: 1", "id: 2", "id: 3"]
+        resumed = client.get(
+            f"/api/runs/{run.id}/events?session=t_owner", headers={"Last-Event-ID": "1"}
+        ).text
+        assert [ln for ln in resumed.splitlines() if ln.startswith("id:")] == ["id: 2", "id: 3"]
+    finally:
+        srv.runs.pop(run.id, None)
+
+
+def test_vercel_config_proxies_api_and_ships_only_the_site() -> None:
+    import json
+
+    root = Path(__file__).resolve().parents[1]
+    cfg = json.loads((root / "vercel.json").read_text())
+    assert cfg["outputDirectory"] == "web" and cfg["framework"] is None
+    csp = next(h["value"] for h in cfg["headers"][0]["headers"]
+               if h["key"] == "Content-Security-Policy")
+    assert "connect-src 'self'" in csp and "frame-ancestors 'none'" in csp
+    mw = (root / "middleware.js").read_text()
+    for path in ("/api/:path*", "/mock/:path*", "/healthz"):
+        assert path in mw
+    assert 'headers.delete("host")' in mw
+    ignore = (root / ".vercelignore").read_text()
+    assert "/*" in ignore and "!/web" in ignore

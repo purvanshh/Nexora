@@ -1,0 +1,9 @@
+# Vercel only needs the static site, the middleware and its package manifest.
+/*
+!/web
+!/middleware.js
+!/package.json
+!/package-lock.json
+!/vercel.json
+/web/.taste-skill
+/web/shots

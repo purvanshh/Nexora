@@ -19,6 +19,7 @@ Routes
 from __future__ import annotations
 
 import asyncio
+import hmac
 import json
 import os
 import re
@@ -160,8 +161,17 @@ def _client_ip(request: Request) -> str:
       appends the address it saw to X-Forwarded-For, so the Nth entry from the right was
       written by our own outermost proxy. Entries further left came from the client and are
       ignored.
+    - NEXORA_EDGE_SECRET (a Vercel front end): the edge middleware sends the visitor's
+      address in X-Nexora-Client-IP together with X-Nexora-Edge-Secret. The address is used
+      only when the secret matches, so a direct caller cannot set it.
     Otherwise the TCP peer address is the identity.
     """
+    edge_secret = os.environ.get("NEXORA_EDGE_SECRET", "")
+    if edge_secret:
+        sent = request.headers.get("x-nexora-edge-secret", "")
+        edge_ip = request.headers.get("x-nexora-client-ip", "").strip()
+        if edge_ip and hmac.compare_digest(sent.encode(), edge_secret.encode()):
+            return edge_ip
     if os.environ.get("NEXORA_TRUST_FLY_HEADERS", "0") == "1":
         fly = request.headers.get("fly-client-ip", "").strip()
         if fly:
@@ -510,6 +520,12 @@ def _get_run(run_id: str, request: Request) -> RunState:
 @app.get("/api/runs/{run_id}/events")
 async def run_events(run_id: str, request: Request) -> StreamingResponse:
     run = _get_run(run_id, request)
+    # A browser that reconnects (a proxy cut the stream) sends the last id it saw; resume
+    # after it instead of replaying the whole run.
+    try:
+        resume_after = int(request.headers.get("last-event-id", "-1"))
+    except ValueError:
+        resume_after = -1
     queue: asyncio.Queue[dict[str, Any] | None] = asyncio.Queue()
     history = list(run.events)
     finished = run.status != "running"
@@ -518,10 +534,13 @@ async def run_events(run_id: str, request: Request) -> StreamingResponse:
 
     async def stream() -> Any:
         try:
-            seen = -1
+            seen = resume_after
+            yield "retry: 2000\n\n"
             for event in history:
+                if event["seq"] <= seen:
+                    continue
                 seen = event["seq"]
-                yield f"data: {json.dumps(event, default=str)}\n\n"
+                yield f"id: {seen}\ndata: {json.dumps(event, default=str)}\n\n"
             if finished:
                 return
             while True:
@@ -536,7 +555,8 @@ async def run_events(run_id: str, request: Request) -> StreamingResponse:
                     return
                 if event["seq"] <= seen:
                     continue
-                yield f"data: {json.dumps(event, default=str)}\n\n"
+                seen = event["seq"]
+                yield f"id: {seen}\ndata: {json.dumps(event, default=str)}\n\n"
         finally:
             run.subscribers.discard(queue)
 
