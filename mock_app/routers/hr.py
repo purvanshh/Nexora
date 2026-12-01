@@ -5,10 +5,12 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from mock_app.store import read_json, write_json
+from mock_app.writes import begin_write, finish_write
 
 router = APIRouter()
 
@@ -27,6 +29,25 @@ async def get_employee(emp_id: int) -> dict[str, Any]:
         if int(emp["id"]) == emp_id:
             return emp
     raise HTTPException(status_code=404, detail="Employee not found")
+
+
+@router.get("/api/employees")
+async def list_employees(name: str | None = None) -> list[dict[str, Any]]:
+    """Directory search. ``name`` is a case-insensitive substring match."""
+    employees = read_json("employees.json")
+    if name:
+        needle = name.lower().strip()
+        employees = [e for e in employees if needle in str(e.get("name", "")).lower()]
+    return employees
+
+
+@router.get("/api/payslips/{emp_id}/history")
+async def payslip_history(emp_id: int) -> list[dict[str, Any]]:
+    payslips = read_json("payslips.json")
+    items = payslips.get(str(emp_id), [])
+    if not items:
+        raise HTTPException(status_code=404, detail="No payslips for employee")
+    return sorted(items, key=lambda p: p["issued_at"], reverse=True)
 
 
 @router.get("/api/payslips/{emp_id}")
@@ -57,7 +78,10 @@ async def get_leave(leave_id: str) -> dict[str, Any]:
 
 
 @router.post("/api/leave")
-async def create_leave(payload: LeaveCreate) -> dict[str, Any]:
+async def create_leave(payload: LeaveCreate, request: Request) -> JSONResponse:
+    ctx, early = begin_write(request, kind="leave")
+    if early is not None:
+        return early
     employees = read_json("employees.json")
     if not any(int(e["id"]) == payload.employee_id for e in employees):
         raise HTTPException(status_code=404, detail="Employee not found")
@@ -75,4 +99,6 @@ async def create_leave(payload: LeaveCreate) -> dict[str, Any]:
     items = read_json("leave_requests.json")
     items.append(record)
     write_json("leave_requests.json", items)
-    return record
+    return finish_write(
+        ctx, method="POST", collection="leave_requests", record=record, status_code=200
+    )

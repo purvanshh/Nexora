@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+import uuid
+from datetime import UTC, datetime
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
+from pydantic import BaseModel, Field
 
-from mock_app.store import read_json
+from mock_app.store import read_json, write_json
+from mock_app.writes import begin_write, finish_write
 
 router = APIRouter()
 _TEMPLATES = Path(__file__).resolve().parent.parent / "templates"
@@ -50,6 +54,38 @@ async def list_mail(sender: str | None = None) -> list[dict]:
         sender_l = sender.lower().strip()
         emails = [e for e in emails if str(e.get("sender", "")).lower().strip() == sender_l]
     return emails
+
+
+class MailSend(BaseModel):
+    to: str = Field(min_length=3, description="Recipient email address")
+    subject: str = Field(min_length=1)
+    body: str = ""
+
+
+@router.get("/api/mail/sent")
+async def list_sent() -> list[dict]:
+    return read_json("sent_mail.json")
+
+
+@router.post("/api/mail/send")
+async def send_mail(payload: MailSend, request: Request) -> JSONResponse:
+    """Outbound email. Recorded in the sent folder; nothing leaves the sandbox."""
+    ctx, early = begin_write(request, kind="mail")
+    if early is not None:
+        return early
+    if "@" not in payload.to:
+        raise HTTPException(status_code=400, detail="Recipient must be an email address")
+    record = {
+        "id": f"sent-{uuid.uuid4().hex[:8]}",
+        "to": payload.to.strip(),
+        "subject": payload.subject,
+        "body": payload.body,
+        "sent_at": datetime.now(UTC).isoformat(),
+    }
+    items = read_json("sent_mail.json")
+    items.append(record)
+    write_json("sent_mail.json", items)
+    return finish_write(ctx, method="POST", collection="sent_mail", record=record)
 
 
 @router.get("/api/mail/{mail_id}")

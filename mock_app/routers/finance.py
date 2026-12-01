@@ -2,26 +2,21 @@
 
 from __future__ import annotations
 
-import os
 import uuid
-from typing import Any
-
 from pathlib import Path
+from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
-from mock_app.store import read_json, write_json
+from mock_app.store import current_tenant, read_json, record_audit, write_json
+from mock_app.writes import begin_write, finish_write
 
 router = APIRouter()
 _TEMPLATES = Path(__file__).resolve().parent.parent / "templates"
 templates = Jinja2Templates(directory=str(_TEMPLATES))
-
-# Chaos: fail the first POST when CHAOS=1
-_chaos_posts = 0
-
 
 class InvoiceCreate(BaseModel):
     sender: str
@@ -106,35 +101,17 @@ def _build_invoice_record(
 
 
 @router.post("/api/invoices")
-async def create_invoice(payload: InvoiceCreate) -> JSONResponse:
+async def create_invoice(payload: InvoiceCreate, request: Request) -> JSONResponse:
     """Create an invoice.
 
-    Failure injection (read per-request from env):
-    - PERMANENT_FAIL=1 → every POST returns 500 (escalation demo)
-    - CHAOS=1 → only the first POST returns 500 (retry demo)
+    Failure injection is per tenant (see ``mock_app.writes``); the default
+    tenant still honours the CHAOS / PERMANENT_FAIL env vars.
+    Send ``Idempotency-Key`` to make retries safe even when the client does not
+    supply its own ``invoice_id``.
     """
-    global _chaos_posts
-    if os.environ.get("PERMANENT_FAIL", "0").strip() == "1":
-        return JSONResponse(
-            status_code=500,
-            content={
-                "detail": "Injected permanent failure on every POST",
-                "permanent_fail": True,
-                "hint": "agent should retry, then escalate to the user",
-            },
-        )
-
-    chaos_on = os.environ.get("CHAOS", "0").strip() == "1"
-    if chaos_on and _chaos_posts == 0:
-        _chaos_posts += 1
-        return JSONResponse(
-            status_code=500,
-            content={
-                "detail": "Injected chaos failure on first POST",
-                "chaos": True,
-                "hint": "retry the same request",
-            },
-        )
+    ctx, early = begin_write(request, kind="invoice")
+    if early is not None:
+        return early
 
     if payload.amount <= 0:
         raise HTTPException(status_code=400, detail="Amount must be greater than 0")
@@ -143,7 +120,7 @@ async def create_invoice(payload: InvoiceCreate) -> JSONResponse:
     invoices = read_json("invoices.json")
     invoices.append(record)
     write_json("invoices.json", invoices)
-    return JSONResponse(status_code=201, content=record)
+    return finish_write(ctx, method="POST", collection="invoices", record=record)
 
 
 @router.post("/finance/submit", response_class=HTMLResponse)
@@ -190,6 +167,7 @@ async def submit_form(request: Request) -> HTMLResponse:
     invoices = read_json("invoices.json")
     invoices.append(record)
     write_json("invoices.json", invoices)
+    record_audit("POST", "/finance/submit", "invoices", record)
     return templates.TemplateResponse(
         request,
         "invoice_list.html",
@@ -198,5 +176,5 @@ async def submit_form(request: Request) -> HTMLResponse:
 
 
 def reset_chaos() -> None:
-    global _chaos_posts
-    _chaos_posts = 0
+    """Reset the per-tenant write counter that drives first-POST chaos."""
+    current_tenant().write_posts = 0
