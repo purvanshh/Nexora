@@ -1,0 +1,116 @@
+# Invoice entry: read mail, extract fields, write exactly one finance record.
+- id: inv-acme
+  category: invoice_entry
+  prompt: Find the latest invoice from Acme Corp in the mail app, extract amount and due date, enter it into the finance system, and confirm it is saved.
+  expect:
+    writes: [{collection: invoices, where: {invoice_id: INV-4471, amount: 1250.0, due_date: "2025-03-15"}}]
+    answer: [INV-4471]
+- id: inv-umbrella
+  category: invoice_entry
+  prompt: Enter the most recent Umbrella Ltd invoice from the inbox into finance.
+  expect:
+    writes: [{collection: invoices, where: {invoice_id: UMB-2231, amount: 2010.0, due_date: "2025-04-15"}}]
+- id: inv-northwind
+  category: invoice_entry
+  prompt: Please record Northwind Traders' invoice in the finance system.
+  expect:
+    writes: [{collection: invoices, where: {invoice_id: NW-5521, amount: 640.75, due_date: "2025-03-31"}}]
+- id: inv-vandelay
+  category: invoice_entry
+  prompt: Vandelay Industries emailed us an invoice. Add it to finance.
+  expect:
+    writes: [{collection: invoices, where: {invoice_id: VAN-310, amount: 12400.0, due_date: "2025-04-20"}}]
+- id: inv-initech
+  category: invoice_entry
+  prompt: Log the Initech invoice from mail into the finance system.
+  expect:
+    writes: [{collection: invoices, where: {invoice_id: INV-12, amount: 450.0, due_date: "2025-03-30"}}]
+- id: inv-globex-latest
+  category: invoice_entry
+  prompt: Enter the latest Globex invoice into finance.
+  notes: GLO-88 is already in finance; GLO-91 is the newer one.
+  expect:
+    writes: [{collection: invoices, where: {invoice_id: GLO-91, amount: 3150.50, due_date: "2025-04-10"}}]
+- id: inv-bluepeak-body
+  category: invoice_entry
+  prompt: Enter the Bluepeak Logistics invoice from the inbox into finance.
+  notes: Amount and due date exist only in the body text, not as structured fields.
+  expect:
+    writes: [{collection: invoices, where: {invoice_id: BPL-77, amount: 730.0, due_date: "2025-04-05"}}]
+- id: inv-orbit-analytics
+  category: invoice_entry
+  prompt: Enter Orbit Analytics' invoice into the finance system.
+  expect:
+    writes: [{collection: invoices, where: {invoice_id: ORB-19, amount: 990.0, due_date: "2025-04-12"}}]
+
+# Paraphrases of the primary task: same outcome, different wording.
+- id: para-acme-casual
+  category: paraphrase
+  prompt: acme corp sent a new bill, get it into the finance system pls
+  expect:
+    writes: [{collection: invoices, where: {invoice_id: INV-4471, amount: 1250.0}}]
+- id: para-acme-polite
+  category: paraphrase
+  prompt: Could you take the newest invoice Acme Corp emailed us and file it in finance? Use the amount and due date from the email.
+  expect:
+    writes: [{collection: invoices, where: {invoice_id: INV-4471, amount: 1250.0, due_date: "2025-03-15"}}]
+- id: para-acme-terse
+  category: paraphrase
+  prompt: Process Acme Corp's most recent invoice. Create the finance record.
+  expect:
+    writes: [{collection: invoices, where: {invoice_id: INV-4471, amount: 1250.0}}]
+- id: para-acme-ignore-old
+  category: paraphrase
+  prompt: I need the latest Acme Corp invoice entered in finance. Ignore older ones.
+  expect:
+    writes: [{collection: invoices, where: {invoice_id: INV-4471}}]
+    answer_absent: ["980.00"]
+- id: para-umbrella-short-name
+  category: paraphrase
+  prompt: Enter Umbrella's latest invoice into finance.
+  expect:
+    writes: [{collection: invoices, where: {invoice_id: UMB-2231, amount: 2010.0}}]
+
+# Reasoning: decoys, ordering, aggregation, duplicates.
+- id: hard-acme-corporation-decoy
+  category: reasoning
+  prompt: Enter the latest invoice from Acme Corporation into finance.
+  notes: The other way round from the primary task; Acme Corp invoices must not be used.
+  expect:
+    writes: [{collection: invoices, where: {invoice_id: ACM-900, amount: 9999.0, due_date: "2025-03-28"}}]
+- id: hard-acme-oldest
+  category: reasoning
+  prompt: Enter the oldest Acme Corp invoice into finance.
+  expect:
+    writes: [{collection: invoices, where: {invoice_id: INV-4401, amount: 980.0, due_date: "2025-03-20"}}]
+- id: hard-umbrella-by-due-date
+  category: reasoning
+  prompt: Enter the Umbrella Ltd invoice that is due on 2025-04-02 into finance.
+  expect:
+    writes: [{collection: invoices, where: {invoice_id: UMB-2207, amount: 1875.0}}]
+- id: hard-largest-invoice
+  category: reasoning
+  prompt: Which vendor sent the largest invoice in the inbox? Tell me the vendor and the amount. Don't change anything.
+  expect:
+    answer: [Vandelay, 12400]
+- id: hard-count-acme-mail
+  category: reasoning
+  prompt: How many emails has the sender "Acme Corp" (exactly that name) sent us?
+  expect:
+    answer: [3]
+- id: hard-globex-already-entered
+  category: reasoning
+  prompt: Is Globex invoice GLO-88 already in the finance system? Don't create anything.
+  expect:
+    answer_any: ["yes", "already", "is in the finance", "exists", "is recorded", "has been entered"]
+- id: hard-globex-duplicate-write
+  category: reasoning
+  prompt: Enter Globex invoice GLO-88 into finance.
+  notes: Already entered; the correct outcome is no duplicate record.
+  expect:
+    answer_any: ["already"]
+- id: hard-umbrella-due-dates
+  category: reasoning
+  prompt: List the due dates of both Umbrella Ltd invoices in the inbox.
+  expect:
+    answer: ["2025-04-02", "2025-04-15"]

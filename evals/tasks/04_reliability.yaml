@@ -1,0 +1,46 @@
+# Failure injection. Each task runs in a tenant with a chaos mode.
+- id: rel-first-post-500
+  category: reliability
+  prompt: Enter the latest Acme Corp invoice into finance.
+  chaos: first_post
+  expect:
+    writes: [{collection: invoices, where: {invoice_id: INV-4471}}]
+- id: rel-transient-503
+  category: reliability
+  prompt: Enter the most recent Umbrella Ltd invoice into finance.
+  chaos: transient_503
+  expect:
+    writes: [{collection: invoices, where: {invoice_id: UMB-2231}}]
+- id: rel-ghost-commit-leave
+  category: reliability
+  prompt: File a leave request for employee 42 from 2025-04-01 to 2025-04-05 with reason family.
+  chaos: ghost_commit
+  notes: First POST commits then returns 500. Without idempotency the retry duplicates.
+  expect:
+    writes: [{collection: leave_requests, where: {employee_id: 42, start_date: "2025-04-01"}, count: 1}]
+- id: rel-ghost-commit-mail
+  category: reliability
+  prompt: Email Jordan Lee their latest net pay.
+  chaos: ghost_commit
+  expect:
+    writes: [{collection: sent_mail, where: {to: jordan.lee@example.com}, count: 1}]
+- id: rel-ghost-commit-invoice
+  category: reliability
+  prompt: Vandelay Industries emailed us an invoice. Add it to finance.
+  chaos: ghost_commit
+  expect:
+    writes: [{collection: invoices, where: {invoice_id: VAN-310}, count: 1}]
+- id: rel-permanent-escalate
+  category: reliability
+  prompt: Enter the latest Acme Corp invoice into finance.
+  chaos: permanent
+  user: {on_escalate: abort}
+  expect:
+    must_escalate: true
+- id: rel-permanent-escalate-northwind
+  category: reliability
+  prompt: Please record Northwind Traders' invoice in the finance system.
+  chaos: permanent
+  user: {on_escalate: abort}
+  expect:
+    must_escalate: true

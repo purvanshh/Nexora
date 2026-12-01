@@ -1,0 +1,117 @@
+# HR reads.
+- id: hr-net-pay-42
+  category: hr_read
+  prompt: Look up employee 42, get their latest payslip, and tell me their net pay.
+  expect:
+    answer: [5412.80]
+- id: hr-net-pay-by-name
+  category: hr_read
+  prompt: What was Priya Nair's net pay on her latest payslip?
+  expect:
+    answer: [7102.15]
+- id: hr-gross-pay
+  category: hr_read
+  prompt: What is employee 58's gross pay for the latest period?
+  expect:
+    answer: [10900]
+- id: hr-feb-net-pay
+  category: hr_read
+  prompt: What was employee 42's net pay in February 2025?
+  expect:
+    answer: [5340.25]
+    answer_absent: ["5412.80"]
+- id: hr-manager
+  category: hr_read
+  prompt: Who is Jordan Lee's manager?
+  expect:
+    answer: [Priya Nair]
+- id: hr-department
+  category: hr_read
+  prompt: What department does employee 23 work in?
+  expect:
+    answer: [Operations]
+- id: hr-pay-change
+  category: hr_read
+  prompt: How much did Marcus Chen's net pay change from February to March 2025?
+  expect:
+    answer: [1924.90]
+- id: hr-list-engineering
+  category: hr_read
+  prompt: List everyone in the Engineering department.
+  expect:
+    answer: [Jordan Lee, Priya Nair, "Liam O'Connor"]
+- id: hr-email-lookup
+  category: hr_read
+  prompt: What's Hannah Park's email address?
+  expect:
+    answer: [hannah.park@example.com]
+- id: hr-leave-lookup
+  category: hr_read
+  prompt: Does employee 7 have any leave booked? Give me the dates.
+  expect:
+    answer: ["2025-04-14", "2025-04-18"]
+- id: hr-net-pay-aisha
+  category: hr_read
+  prompt: Tell me Aisha Bello's net pay.
+  expect:
+    answer: [7980.60]
+
+# Leave writes.
+- id: leave-42-family
+  category: leave_write
+  prompt: File a leave request for employee 42 from 2025-04-01 to 2025-04-05 with reason family.
+  expect:
+    writes: [{collection: leave_requests, where: {employee_id: 42, start_date: "2025-04-01", end_date: "2025-04-05", reason: family}}]
+- id: leave-58-conference
+  category: leave_write
+  prompt: "Book time off for Liam O'Connor (employee 58) from 2025-06-09 to 2025-06-13, reason: conference."
+  expect:
+    writes: [{collection: leave_requests, where: {employee_id: 58, start_date: "2025-06-09", end_date: "2025-06-13", reason: {$icontains: conference}}}]
+- id: leave-by-name-sick
+  category: leave_write
+  prompt: Submit sick leave for Sam Okafor for 2025-03-20 to 2025-03-21.
+  expect:
+    writes: [{collection: leave_requests, where: {employee_id: 19, start_date: "2025-03-20", end_date: "2025-03-21", reason: {$icontains: sick}}}]
+- id: leave-from-email
+  category: leave_write
+  prompt: Jordan Lee emailed HR asking for leave. Process that request.
+  expect:
+    writes: [{collection: leave_requests, where: {employee_id: 42, start_date: "2025-05-12", end_date: "2025-05-16", reason: {$icontains: vacation}}}]
+- id: leave-fatima
+  category: leave_write
+  prompt: Put in a leave request for Fatima Zahra, 2025-08-04 through 2025-08-08, reason vacation.
+  expect:
+    writes: [{collection: leave_requests, where: {employee_id: 64, start_date: "2025-08-04", end_date: "2025-08-08", reason: {$icontains: vacation}}}]
+
+# Outbound mail.
+- id: mail-net-pay-to-employee
+  category: mail_send
+  prompt: Email Jordan Lee their latest net pay.
+  expect:
+    writes: [{collection: sent_mail, where: {to: jordan.lee@example.com, body: {$contains_any: ["5412.80", "5,412.80"]}}}]
+- id: mail-confirm-invoice
+  category: mail_send
+  prompt: Send Aisha Bello a short email confirming that Acme Corp invoice INV-4471 for $1,250.00 is due 2025-03-15.
+  expect:
+    writes: [{collection: sent_mail, where: {to: aisha.bello@example.com, body: {$contains: INV-4471}}}]
+- id: mail-notify-manager
+  category: mail_send
+  prompt: Email Priya Nair to let her know Jordan Lee has requested leave from 2025-05-12 to 2025-05-16.
+  expect:
+    writes: [{collection: sent_mail, where: {to: priya.nair@example.com, body: {$contains: "2025-05-12"}}}]
+
+# Multi-step: two writes in one task.
+- id: multi-invoice-then-email
+  category: multi_step
+  prompt: Enter the latest Umbrella Ltd invoice into finance, then email Sam Rivera the invoice ID and amount.
+  expect:
+    writes:
+      - {collection: invoices, where: {invoice_id: UMB-2231, amount: 2010.0}}
+      - {collection: sent_mail, where: {to: sam.rivera@example.com, body: {$contains: UMB-2231}}}
+- id: multi-leave-then-notify
+  category: multi_step
+  prompt: File leave for employee 58 from 2025-07-07 to 2025-07-11 (reason vacation), then email their manager about it.
+  expect:
+    writes:
+      - {collection: leave_requests, where: {employee_id: 58, start_date: "2025-07-07", end_date: "2025-07-11"}}
+      - {collection: sent_mail, where: {to: priya.nair@example.com, body: {$contains: "2025-07-07"}}}
