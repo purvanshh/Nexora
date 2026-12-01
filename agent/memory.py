@@ -105,10 +105,19 @@ class Memory:
         return True
 
     def required_facts_present(self) -> bool:
-        """Soft-finish heuristic based on task keywords."""
+        """Soft-finish heuristic: only for single-purpose task kinds.
+
+        Multi-step tasks (e.g. "look up net pay, then email it") must never
+        soft-finish on the first sub-goal.
+        """
+        from agent.verifier import classify_task
+
+        kind = classify_task(self.task)
+        if kind not in {"leave", "payslip", "invoice"}:
+            return False
         task_l = self.task.lower()
         facts = self.facts_dict()
-        if "leave" in task_l or "time off" in task_l:
+        if kind == "leave":
             wrote = any(
                 s.tool_call
                 and s.tool_call.tool == "api"
@@ -121,11 +130,11 @@ class Memory:
             return wrote and (
                 "leave_start" in facts or "start_date" in facts
             ) and ("employee_id" in facts or "42" in self.task)
-        if "payslip" in task_l or "net pay" in task_l:
+        if kind == "payslip" and ("payslip" in task_l or "net pay" in task_l):
             return "net_pay" in facts and (
                 "employee_id" in facts or "42" in self.task
             )
-        if "invoice" in task_l or "finance" in task_l:
+        if kind == "invoice":
             has_fields = all(
                 k in facts for k in ("invoice_amount", "invoice_due_date")
             )

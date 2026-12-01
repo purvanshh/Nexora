@@ -34,6 +34,26 @@ def build_summary(
     *,
     fallback: str = "",
 ) -> str:
+    """Template summary (verified numbers) plus the agent's own answer line.
+
+    The template only covers the fields its task kind knows about; the agent's
+    final answer is kept underneath so questions outside the template (gross
+    pay, manager, a count) still get answered.
+    """
+    templated = _templated_summary(task, memory, verification, fallback=fallback)
+    agent_answer = (fallback or "").strip()
+    if agent_answer and agent_answer not in templated:
+        return f"{templated}\nAgent answer: {agent_answer}"
+    return templated
+
+
+def _templated_summary(
+    task: str,
+    memory: Memory,
+    verification: VerificationResult | None,
+    *,
+    fallback: str = "",
+) -> str:
     """Build a business-facing summary from scratchpad facts + verifier result."""
     facts = memory.facts_dict()
     kind = classify_task(task)
@@ -45,6 +65,21 @@ def build_summary(
         if verified
         else "Verification: failed or incomplete — see checks in the report."
     )
+
+    wrote = {
+        str(st.tool_call.args.get("path", "")).split("?")[0].rstrip("/")
+        for st in memory.steps
+        if st.tool_call is not None
+        and st.tool_call.tool == "api"
+        and str(st.tool_call.args.get("method", "")).upper() == "POST"
+        and st.observation is not None
+        and st.observation.ok
+    }
+    # A template that claims a write is only used when that write happened.
+    if kind == "invoice" and not any(p.endswith("/api/invoices") for p in wrote):
+        return fallback or f"Task finished without entering an invoice.\n{verify_line}"
+    if kind == "leave" and not any(p.endswith("/api/leave") for p in wrote):
+        return fallback or f"Task finished without filing leave.\n{verify_line}"
 
     if kind == "invoice":
         # Always source the business invoice_id from scratchpad facts (email extract).
