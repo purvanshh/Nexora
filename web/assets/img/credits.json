@@ -1,0 +1,77 @@
+{
+ "note": "Credits for the photographs in this folder: photos.mjs credits prints the footer block for the ones the pages use.",
+ "photos": [
+  {
+   "file": "photo-f157435026.jpg",
+   "files": [
+    "photo-f157435026-500.jpg",
+    "photo-f157435026-960.jpg",
+    "photo-f157435026.jpg"
+   ],
+   "id": "f157435026",
+   "alt": "Paperwork (6475944)",
+   "by": "U.S. Army photo by Christophe Morel",
+   "licence": "Public domain",
+   "licenceUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+   "page": "https://commons.wikimedia.org/wiki/File:Paperwork_(6475944).jpg",
+   "source": "Wikimedia Commons"
+  },
+  {
+   "file": "photo-f12781592-500.jpg",
+   "files": [
+    "photo-f12781592-500.jpg"
+   ],
+   "id": "f12781592",
+   "alt": "Chichester local rates bill 1929",
+   "by": "City of Chichester",
+   "licence": "Public domain",
+   "licenceUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+   "page": "https://commons.wikimedia.org/wiki/File:Chichester_local_rates_bill_1929.jpg",
+   "source": "Wikimedia Commons"
+  },
+  {
+   "file": "photo-f9523962-960.jpg",
+   "files": [
+    "photo-f9523962-500.jpg",
+    "photo-f9523962-960.jpg"
+   ],
+   "id": "f9523962",
+   "alt": "Ledger made at Cowans, Edinburgh",
+   "by": "Edinburgh City of Print",
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Ledger_made_at_Cowans,_Edinburgh.jpg",
+   "source": "Wikimedia Commons"
+  },
+  {
+   "file": "photo-f4209887.jpg",
+   "files": [
+    "photo-f4209887-500.jpg",
+    "photo-f4209887-960.jpg",
+    "photo-f4209887.jpg"
+   ],
+   "id": "f4209887",
+   "alt": "FileStack",
+   "by": "Niklas Bildhauer (who also is User gerolsteiner91 .",
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "page": "https://commons.wikimedia.org/wiki/File:FileStack.jpg",
+   "source": "Wikimedia Commons"
+  },
+  {
+   "file": "photo-f97528925.jpg",
+   "files": [
+    "photo-f97528925-500.jpg",
+    "photo-f97528925-960.jpg",
+    "photo-f97528925.jpg"
+   ],
+   "id": "f97528925",
+   "alt": "Archived files of research materials from the creation of the Dictionary of Old English",
+   "by": "Alarichall",
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Archived_files_of_research_materials_from_the_creation_of_the_Dictionary_of_Old_English.jpg",
+   "source": "Wikimedia Commons"
+  }
+ ]
+}
