@@ -4,13 +4,87 @@
     "name": "Jordan Lee",
     "department": "Engineering",
     "email": "jordan.lee@example.com",
-    "title": "Software Engineer"
+    "title": "Software Engineer",
+    "manager_id": 3
   },
   {
     "id": 7,
     "name": "Sam Rivera",
     "department": "Finance",
     "email": "sam.rivera@example.com",
-    "title": "Accountant"
+    "title": "Accountant",
+    "manager_id": 15
+  },
+  {
+    "id": 3,
+    "name": "Priya Nair",
+    "department": "Engineering",
+    "email": "priya.nair@example.com",
+    "title": "Engineering Manager",
+    "manager_id": null
+  },
+  {
+    "id": 11,
+    "name": "Marcus Chen",
+    "department": "Sales",
+    "email": "marcus.chen@example.com",
+    "title": "Account Executive",
+    "manager_id": null
+  },
+  {
+    "id": 15,
+    "name": "Aisha Bello",
+    "department": "Finance",
+    "email": "aisha.bello@example.com",
+    "title": "Finance Director",
+    "manager_id": null
+  },
+  {
+    "id": 19,
+    "name": "Sam Okafor",
+    "department": "Operations",
+    "email": "sam.okafor@example.com",
+    "title": "Operations Analyst",
+    "manager_id": 23
+  },
+  {
+    "id": 23,
+    "name": "Diego Alvarez",
+    "department": "Operations",
+    "email": "diego.alvarez@example.com",
+    "title": "Head of Operations",
+    "manager_id": null
+  },
+  {
+    "id": 31,
+    "name": "Hannah Park",
+    "department": "People",
+    "email": "hannah.park@example.com",
+    "title": "HR Partner",
+    "manager_id": null
+  },
+  {
+    "id": 58,
+    "name": "Liam O'Connor",
+    "department": "Engineering",
+    "email": "liam.oconnor@example.com",
+    "title": "Staff Engineer",
+    "manager_id": 3
+  },
+  {
+    "id": 64,
+    "name": "Fatima Zahra",
+    "department": "Design",
+    "email": "fatima.zahra@example.com",
+    "title": "Product Designer",
+    "manager_id": null
+  },
+  {
+    "id": 77,
+    "name": "Noah Kim",
+    "department": "Support",
+    "email": "noah.kim@example.com",
+    "title": "Support Specialist",
+    "manager_id": null
   }
 ]

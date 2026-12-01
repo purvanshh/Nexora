@@ -1,1 +1,18 @@
-[]
+[
+  {
+    "id": "leave-seed-001",
+    "employee_id": 7,
+    "start_date": "2025-04-14",
+    "end_date": "2025-04-18",
+    "reason": "vacation",
+    "status": "approved"
+  },
+  {
+    "id": "leave-seed-002",
+    "employee_id": 11,
+    "start_date": "2025-03-24",
+    "end_date": "2025-03-25",
+    "reason": "sick",
+    "status": "approved"
+  }
+]

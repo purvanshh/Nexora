@@ -1,1 +1,11 @@
-[]
+[
+  {
+    "id": "fin-seed0001",
+    "invoice_id": "GLO-88",
+    "sender": "Globex",
+    "amount": 2400.0,
+    "due_date": "2025-03-25",
+    "source_mail_id": "mail-002",
+    "notes": "entered by AP"
+  }
+]

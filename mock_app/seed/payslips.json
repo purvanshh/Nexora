@@ -14,7 +14,7 @@
       "employee_id": 42,
       "period": "2025-03",
       "gross_pay": 7200.0,
-      "net_pay": 5412.80,
+      "net_pay": 5412.8,
       "currency": "USD",
       "issued_at": "2025-03-28T17:00:00Z"
     }
@@ -25,7 +25,131 @@
       "employee_id": 7,
       "period": "2025-03",
       "gross_pay": 6100.0,
-      "net_pay": 4588.10,
+      "net_pay": 4588.1,
+      "currency": "USD",
+      "issued_at": "2025-03-28T17:00:00Z"
+    }
+  ],
+  "3": [
+    {
+      "id": "PS-3-2025-02",
+      "employee_id": 3,
+      "period": "2025-02",
+      "gross_pay": 9800.0,
+      "net_pay": 7015.4,
+      "currency": "USD",
+      "issued_at": "2025-02-28T17:00:00Z"
+    },
+    {
+      "id": "PS-3-2025-03",
+      "employee_id": 3,
+      "period": "2025-03",
+      "gross_pay": 9800.0,
+      "net_pay": 7102.15,
+      "currency": "USD",
+      "issued_at": "2025-03-28T17:00:00Z"
+    }
+  ],
+  "11": [
+    {
+      "id": "PS-11-2025-02",
+      "employee_id": 11,
+      "period": "2025-02",
+      "gross_pay": 5400.0,
+      "net_pay": 4120.0,
+      "currency": "USD",
+      "issued_at": "2025-02-28T17:00:00Z"
+    },
+    {
+      "id": "PS-11-2025-03",
+      "employee_id": 11,
+      "period": "2025-03",
+      "gross_pay": 8150.0,
+      "net_pay": 6044.9,
+      "currency": "USD",
+      "issued_at": "2025-03-28T17:00:00Z"
+    }
+  ],
+  "15": [
+    {
+      "id": "PS-15-2025-03",
+      "employee_id": 15,
+      "period": "2025-03",
+      "gross_pay": 11200.0,
+      "net_pay": 7980.6,
+      "currency": "USD",
+      "issued_at": "2025-03-28T17:00:00Z"
+    }
+  ],
+  "19": [
+    {
+      "id": "PS-19-2025-02",
+      "employee_id": 19,
+      "period": "2025-02",
+      "gross_pay": 5100.0,
+      "net_pay": 3930.75,
+      "currency": "USD",
+      "issued_at": "2025-02-28T17:00:00Z"
+    },
+    {
+      "id": "PS-19-2025-03",
+      "employee_id": 19,
+      "period": "2025-03",
+      "gross_pay": 5100.0,
+      "net_pay": 3955.2,
+      "currency": "USD",
+      "issued_at": "2025-03-28T17:00:00Z"
+    }
+  ],
+  "23": [
+    {
+      "id": "PS-23-2025-03",
+      "employee_id": 23,
+      "period": "2025-03",
+      "gross_pay": 10400.0,
+      "net_pay": 7511.35,
+      "currency": "USD",
+      "issued_at": "2025-03-28T17:00:00Z"
+    }
+  ],
+  "31": [
+    {
+      "id": "PS-31-2025-03",
+      "employee_id": 31,
+      "period": "2025-03",
+      "gross_pay": 6300.0,
+      "net_pay": 4702.8,
+      "currency": "USD",
+      "issued_at": "2025-03-28T17:00:00Z"
+    }
+  ],
+  "58": [
+    {
+      "id": "PS-58-2025-02",
+      "employee_id": 58,
+      "period": "2025-02",
+      "gross_pay": 10900.0,
+      "net_pay": 7766.05,
+      "currency": "USD",
+      "issued_at": "2025-02-28T17:00:00Z"
+    },
+    {
+      "id": "PS-58-2025-03",
+      "employee_id": 58,
+      "period": "2025-03",
+      "gross_pay": 10900.0,
+      "net_pay": 7790.45,
+      "currency": "USD",
+      "issued_at": "2025-03-28T17:00:00Z"
+    }
+  ],
+  "64": [
+    {
+      "id": "PS-64-2025-03",
+      "employee_id": 64,
+      "period": "2025-03",
+      "gross_pay": 7000.0,
+      "net_pay": 5233.1,
       "currency": "USD",
       "issued_at": "2025-03-28T17:00:00Z"
     }
