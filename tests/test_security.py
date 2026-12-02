@@ -70,15 +70,10 @@ def _request(headers: dict[str, str], peer: str = "203.0.113.7"):
 
 
 def test_client_ip_ignores_spoofable_headers_by_default(monkeypatch) -> None:
-    monkeypatch.delenv("NEXORA_TRUST_FLY_HEADERS", raising=False)
-    req = _request({"Fly-Client-IP": "1.1.1.1", "X-Forwarded-For": "2.2.2.2"})
+    monkeypatch.delenv("NEXORA_TRUSTED_PROXY_HOPS", raising=False)
+    monkeypatch.delenv("NEXORA_EDGE_SECRET", raising=False)
+    req = _request({"X-Nexora-Client-IP": "1.1.1.1", "X-Forwarded-For": "2.2.2.2"})
     assert srv._client_ip(req) == "203.0.113.7"
-
-
-def test_client_ip_trusts_fly_header_only_when_configured(monkeypatch) -> None:
-    monkeypatch.setenv("NEXORA_TRUST_FLY_HEADERS", "1")
-    req = _request({"Fly-Client-IP": "1.1.1.1", "X-Forwarded-For": "2.2.2.2"})
-    assert srv._client_ip(req) == "1.1.1.1"
 
 
 def test_dockerfile_does_not_trust_forwarded_headers_from_anyone() -> None:
@@ -231,7 +226,6 @@ def test_csp_header_on_site_pages_not_on_mock() -> None:
 
 
 def test_client_ip_uses_the_entry_our_proxy_appended(monkeypatch) -> None:
-    monkeypatch.delenv("NEXORA_TRUST_FLY_HEADERS", raising=False)
     monkeypatch.setenv("NEXORA_TRUSTED_PROXY_HOPS", "1")
     # The client forged "6.6.6.6"; the proxy appended the real address on the right.
     req = _request({"X-Forwarded-For": "6.6.6.6, 198.51.100.4"}, peer="10.0.0.2")
@@ -241,7 +235,6 @@ def test_client_ip_uses_the_entry_our_proxy_appended(monkeypatch) -> None:
 
 
 def test_client_ip_ignores_forwarded_for_without_configured_hops(monkeypatch) -> None:
-    monkeypatch.delenv("NEXORA_TRUST_FLY_HEADERS", raising=False)
     monkeypatch.delenv("NEXORA_TRUSTED_PROXY_HOPS", raising=False)
     req = _request({"X-Forwarded-For": "6.6.6.6, 198.51.100.4"}, peer="10.0.0.2")
     assert srv._client_ip(req) == "10.0.0.2"

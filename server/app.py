@@ -156,8 +156,7 @@ def _client_ip(request: Request) -> str:
 
     Request headers are client-controlled, so they are only trusted when the operator says
     which proxy sits in front:
-    - NEXORA_TRUST_FLY_HEADERS=1 (Fly.io): the edge sets Fly-Client-IP itself.
-    - NEXORA_TRUSTED_PROXY_HOPS=N (Hugging Face Spaces, Render: N=1): each trusted proxy
+    - NEXORA_TRUSTED_PROXY_HOPS=N (Hugging Face Spaces: N=1): each trusted proxy
       appends the address it saw to X-Forwarded-For, so the Nth entry from the right was
       written by our own outermost proxy. Entries further left came from the client and are
       ignored.
@@ -172,10 +171,6 @@ def _client_ip(request: Request) -> str:
         edge_ip = request.headers.get("x-nexora-client-ip", "").strip()
         if edge_ip and hmac.compare_digest(sent.encode(), edge_secret.encode()):
             return edge_ip
-    if os.environ.get("NEXORA_TRUST_FLY_HEADERS", "0") == "1":
-        fly = request.headers.get("fly-client-ip", "").strip()
-        if fly:
-            return fly
     try:
         hops = int(os.environ.get("NEXORA_TRUSTED_PROXY_HOPS", "0"))
     except ValueError:

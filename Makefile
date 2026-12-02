@@ -1,4 +1,4 @@
-.PHONY: install lint test demo primary secondary leave-demo chaos-demo escalate-demo reliability smoke mock seed reset check-scripts web web-data eval eval-baseline eval-injection agreement docker-build docker-run deploy
+.PHONY: install lint test demo primary secondary leave-demo chaos-demo escalate-demo reliability smoke mock seed reset check-scripts web web-data eval eval-baseline eval-injection agreement docker-build docker-run
 
 PRIMARY_TASK := Find the latest invoice from Acme Corp in the mail app, extract amount and due date, enter it into the finance system, and confirm it is saved.
 SECONDARY_TASK := Look up employee 42, get their latest payslip, and tell me their net pay.
@@ -85,6 +85,3 @@ docker-build:
 
 docker-run:
 	docker run --rm -p 8080:8080 --env-file .env -e NEXORA_PUBLIC=1 nexora
-
-deploy:
-	fly deploy

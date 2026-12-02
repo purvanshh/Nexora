@@ -2,7 +2,13 @@
 
 An autonomous AI agent for back-office work: it reads a company inbox, enters invoices, files leave, answers payroll questions and sends email inside a sandboxed company. It asks before every write, refuses instructions hidden in data, and is graded on a public 103-task eval.
 
-**Live demo:** `https://<your-app>.fly.dev` (deploy steps below) · **Eval report:** `/evals.html` on the live site · **Walkthrough video:** [YouTube](https://youtu.be/v2cIXfSJesI) (covers the first version)
+**Live demo:** [nexora-delta-red.vercel.app](https://nexora-delta-red.vercel.app/) · **Console:** [/app.html](https://nexora-delta-red.vercel.app/app.html) · **Eval report:** [/evals.html](https://nexora-delta-red.vercel.app/evals.html) · **First-version walkthrough:** [YouTube](https://youtu.be/v2cIXfSJesI)
+
+### Demo (30 s)
+
+<a href="media/nexora-demo.mp4"><img src="media/nexora-demo-poster.jpg" alt="Play the 30-second Nexora demo" width="100%"></a>
+
+Tap the image to play the demo ([`media/nexora-demo.mp4`](media/nexora-demo.mp4)).
 
 ![The Nexora console streaming a run](web/share.jpg)
 
@@ -117,7 +123,7 @@ git clone https://github.com/purvanshh/Nexora.git && cd Nexora
 cp .env.example .env          # set OPENAI_API_KEY
 make install                  # deps + Playwright Chromium
 make web                      # http://127.0.0.1:8080
-make test                     # 91 tests, no API key needed
+make test                     # 128 tests, no API key needed
 ```
 
 ### CLI
@@ -135,7 +141,14 @@ Every run writes a JSONL trace (LLM calls with tokens and cost, tool calls, obse
 
 ## Deploy
 
-One container serves the site, the API and the sandboxed company, so frontend and backend deploy together. Visitor runs use the server's OpenAI key, capped at 1.5M tokens a day (`DAILY_TOKEN_BUDGET`).
+The public site runs as two pieces:
+
+```
+browser ──▶ Vercel (web/ static site + middleware.js)  https://nexora-delta-red.vercel.app
+                 └─ /api/*, /mock/*, /healthz ──▶ Hugging Face Space (Docker: server + agent + sandboxed company)
+```
+
+The Docker image alone also serves everything from one process, so frontend and backend can deploy together on any Docker host (`make docker-build && make docker-run`). Visitor runs use the server's OpenAI key, capped at 1.5M tokens a day (`DAILY_TOKEN_BUDGET`). Sessions live in memory, so the backend runs exactly one instance.
 
 ### Hugging Face Spaces (Docker)
 
@@ -155,18 +168,6 @@ The static site can be served from Vercel while the agent keeps running on the S
 
 Run progress streams with event ids, so if a proxy cuts a long run's stream the browser reconnects and resumes where it stopped.
 
-### Render
-
-New > Blueprint > this repository. `render.yaml` defines one Docker web service on the Standard plan (Chromium needs more than the 512 MB of Free/Starter), one instance, `NEXORA_TRUSTED_PROXY_HOPS=1` and the 1.5M cap; Render asks for `OPENAI_API_KEY`.
-
-### Fly.io
-
-```bash
-fly launch --copy-config --no-deploy && fly secrets set OPENAI_API_KEY=sk-... && fly deploy
-```
-
-Sessions live in memory, so every target runs exactly one instance. Any Docker host works the same way: `make docker-build && make docker-run`.
-
 ## Repository map
 
 | Path | What |
@@ -175,7 +176,10 @@ Sessions live in memory, so every target runs exactly one instance. Any Docker h
 | `mock_app/` | the sandboxed company: tenants, chaos modes, idempotency, audit log, scenarios |
 | `evals/` | task specs, grader, simulated user, metrics, runner, agreement, results |
 | `server/` | public API + SSE + static hosting |
-| `web/` | landing page, live console, eval report |
+| `web/` | landing page, live console, eval report (published by Vercel) |
+| `middleware.js`, `vercel.json` | Vercel edge proxy to the backend and the site's security headers |
+| `deploy/huggingface/`, `scripts/deploy_hf.py` | Hugging Face Space metadata and deploy script |
+| `media/` | the demo video and its poster |
 | `prompts/` | system prompts (v1 original, v2 current), untrusted-data policy |
 | `DESIGN.md`, `bugs.md` | design decisions and the defect log |
 
