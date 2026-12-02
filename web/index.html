@@ -66,8 +66,9 @@
 .fails { margin-top: var(--s-6); }
 .fails .cmp { margin-top: var(--s-2); }
 #evals .cmp:first-of-type { margin-top: var(--s-6); }
-#story .frame--split { --ratio: 112%; }
-@media (max-width: 1023px) { #story .frame--split { --ratio: 75%; } }
+#story .grid { align-items: center; }
+#story .frame--video { --ratio: 56.25%; background: #08110c; border-radius: 16px; overflow: hidden; scroll-margin-top: 96px; }
+#story .frame--video .frame__img { object-fit: contain; }
 .fails h3 { margin: 0 0 var(--s-3); font: 500 var(--t-card)/1.3 var(--font-text); }
 #story .t-lead { margin-top: var(--s-5); }
 #story p + p { margin-top: var(--s-4); }
@@ -126,7 +127,7 @@
      rhythm dark-band (#safety), buttons pill, mark stack, palette white-mint-tiles, type funnel, radius soft,
      hero window ground painterly-landscape, card grounds painterly-landscape
      moments: iris-opens on #evals
-     photographs: stand-in from Wikimedia Commons (story: archive drawer) -->
+     story: the 30-second demo video (assets/video/nexora-demo.mp4) -->
 <header class="nav nav--centre">
   <div class="wrap nav__bar">
     <a class="skip-link" href="#top">Skip to content</a>
@@ -309,8 +310,10 @@
           <p>The first version of Nexora passed 59% of 103 tasks. It entered invoices when asked only to read one, and once reported an invoice saved after a request that saved nothing. Each of those mistakes is now a test.</p>
           <p style="margin-top: var(--s-5)"><a class="link" href="https://github.com/purvanshh/Nexora/blob/main/bugs.md">Read the bug log</a></p>
         </div>
-        <div class="frame frame--split frame--photo span-6 start-7">
-          <img class="frame__img" src="assets/img/photo-f97528925-960.jpg" srcset="assets/img/photo-f97528925-500.jpg 500w, assets/img/photo-f97528925-960.jpg 960w, assets/img/photo-f97528925.jpg 1280w" sizes="(max-width: 639px) 100vw, 50vw" width="1280" height="960" alt="An open filing drawer of folders with handwritten labels" loading="lazy" decoding="async" data-source="stand-in" data-subject="stand-in">
+        <div class="frame frame--split frame--photo frame--video span-6 start-7" id="demo">
+          <video class="frame__img" src="assets/video/nexora-demo.mp4" poster="assets/video/nexora-demo-poster.jpg" width="1600" height="900" controls playsinline preload="metadata" aria-label="30-second Nexora demo video">
+            <a href="assets/video/nexora-demo.mp4">Download the 30-second Nexora demo</a>
+          </video>
         </div>
       </div>
     </div>

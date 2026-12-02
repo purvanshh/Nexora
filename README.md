@@ -2,13 +2,7 @@
 
 An autonomous AI agent for back-office work: it reads a company inbox, enters invoices, files leave, answers payroll questions and sends email inside a sandboxed company. It asks before every write, refuses instructions hidden in data, and is graded on a public 103-task eval.
 
-**Live demo:** [nexora-delta-red.vercel.app](https://nexora-delta-red.vercel.app/) · **Console:** [/app.html](https://nexora-delta-red.vercel.app/app.html) · **Eval report:** [/evals.html](https://nexora-delta-red.vercel.app/evals.html) · **First-version walkthrough:** [YouTube](https://youtu.be/v2cIXfSJesI)
-
-### Demo (30 s)
-
-<a href="media/nexora-demo.mp4"><img src="media/nexora-demo-poster.jpg" alt="Play the 30-second Nexora demo" width="100%"></a>
-
-Tap the image to play the demo ([`media/nexora-demo.mp4`](media/nexora-demo.mp4)).
+**Live demo:** [nexora-delta-red.vercel.app](https://nexora-delta-red.vercel.app/) · **Demo video (30 s):** [watch on the site](https://nexora-delta-red.vercel.app/#demo) · **Console:** [/app.html](https://nexora-delta-red.vercel.app/app.html) · **Eval report:** [/evals.html](https://nexora-delta-red.vercel.app/evals.html) · **First-version walkthrough:** [YouTube](https://youtu.be/v2cIXfSJesI)
 
 ![The Nexora console streaming a run](web/share.jpg)
 
@@ -176,10 +170,9 @@ Run progress streams with event ids, so if a proxy cuts a long run's stream the 
 | `mock_app/` | the sandboxed company: tenants, chaos modes, idempotency, audit log, scenarios |
 | `evals/` | task specs, grader, simulated user, metrics, runner, agreement, results |
 | `server/` | public API + SSE + static hosting |
-| `web/` | landing page, live console, eval report (published by Vercel) |
+| `web/` | landing page (with the demo video), live console, eval report (published by Vercel) |
 | `middleware.js`, `vercel.json` | Vercel edge proxy to the backend and the site's security headers |
 | `deploy/huggingface/`, `scripts/deploy_hf.py` | Hugging Face Space metadata and deploy script |
-| `media/` | the demo video and its poster |
 | `prompts/` | system prompts (v1 original, v2 current), untrusted-data policy |
 | `DESIGN.md`, `bugs.md` | design decisions and the defect log |
 
