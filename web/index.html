@@ -66,12 +66,24 @@
 .fails { margin-top: var(--s-6); }
 .fails .cmp { margin-top: var(--s-2); }
 #evals .cmp:first-of-type { margin-top: var(--s-6); }
-#story .grid { align-items: center; }
-#story .frame--video { --ratio: 56.25%; background: #08110c; border-radius: 16px; overflow: hidden; scroll-margin-top: 96px; }
-#story .frame--video .frame__img { object-fit: contain; }
+/* story: the demo film across the wrap, its chapters, three numbered parts */
+.story-head { max-width: 880px; }
+.story-eyebrow { font: 500 13px/1 var(--font-mono) !important; letter-spacing: .18em; text-transform: uppercase; color: #1a6b43 !important; }
+.story-film { --ratio: 56.25%; flex: none; margin: 0; background: #08110c; border-radius: 20px; overflow: hidden; scroll-margin-top: 96px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / .06), 0 40px 80px -40px rgb(10 40 25 / .55), 0 0 0 1px rgb(0 0 0 / .06); }
+.story-film .frame__img { object-fit: contain; }
+.story-chapters, .story-cols, .story-actions { flex: none; }
+.story-chapters { display: flex; flex-wrap: wrap; gap: var(--s-3); margin-top: var(--s-5); }
+.story-chapters .btn span { font: 500 13px/1 var(--font-mono); color: #1a6b43; margin-right: 4px; }
+.story-chapters .btn[aria-current="true"] { border-color: var(--p-ink); }
+.story-cols { margin-top: var(--s-9); }
+.story-cols article { border-top: 1px solid var(--line-strong); padding-top: var(--s-5); }
+.story-no { font: 500 14px/1 var(--font-mono); color: #1a6b43; margin: 0 0 var(--s-4); }
+.story-cols h3 { font-size: var(--t-card); margin: 0 0 var(--s-3); }
+.story-actions { margin-top: var(--s-9); gap: var(--s-6); }
+@media (max-width: 1023px) { .story-cols { margin-top: var(--s-7); } .story-cols article + article { margin-top: var(--s-5); } .story-actions { margin-top: var(--s-7); } }
+@media (max-width: 639px) { .story-chapters { display: grid; grid-template-columns: 1fr; gap: var(--s-2); } .story-chapters .btn { justify-content: flex-start; } }
 .fails h3 { margin: 0 0 var(--s-3); font: 500 var(--t-card)/1.3 var(--font-text); }
-#story .t-lead { margin-top: var(--s-5); }
-#story p + p { margin-top: var(--s-4); }
 
 /* hero window: one real run, shown as a window standing in the painted scene */
 .nx-win { background: #fbfbfa; color: #232323; border-radius: 16px; border: 1px solid rgb(0 0 0 / .08);
@@ -301,20 +313,45 @@
     </div>
   </section>
 
-  <section class="section" id="story" aria-labelledby="story-h">
+  <section class="section" id="story" style="--h: 2" aria-labelledby="story-h">
     <div class="wrap">
-      <div class="grid">
-        <div class="span-5">
-          <h2 id="story-h">Why Nexora counts the runs that fail</h2>
-          <p class="t-lead">Agent demos show the run that worked. I wanted the other number: how often a small model gets an office chore wrong when someone checks its work.</p>
-          <p>The first version of Nexora passed 59% of 103 tasks. It entered invoices when asked only to read one, and once reported an invoice saved after a request that saved nothing. Each of those mistakes is now a test.</p>
-          <p style="margin-top: var(--s-5)"><a class="link" href="https://github.com/purvanshh/Nexora/blob/main/bugs.md">Read the bug log</a></p>
-        </div>
-        <div class="frame frame--split frame--photo frame--video span-7 start-6" id="demo">
-          <video class="frame__img" src="assets/video/nexora-demo.mp4" poster="assets/video/nexora-demo-poster.jpg" width="1600" height="900" controls playsinline preload="metadata" aria-label="30-second Nexora demo video">
-            <a href="assets/video/nexora-demo.mp4">Download the 30-second Nexora demo</a>
-          </video>
-        </div>
+      <div class="section-head story-head">
+        <p class="story-eyebrow">Story</p>
+        <h2 id="story-h">Nexora in 30 seconds</h2>
+        <p>The console, the request behind it and the checks that run before anything is saved, cut from one recorded run of the live agent.</p>
+      </div>
+      <figure class="frame frame--photo story-film" id="demo">
+        <video class="frame__img" src="assets/video/nexora-demo.mp4" poster="assets/video/nexora-demo-poster.jpg" width="1600" height="900" controls playsinline preload="metadata" aria-label="Nexora demo, 30 seconds">
+          <a href="assets/video/nexora-demo.mp4">Download the Nexora demo</a>
+        </video>
+      </figure>
+      <div class="story-chapters" role="group" aria-label="Jump to a part of the demo">
+        <button class="btn btn--secondary" type="button" data-t="0"><span>0:00</span>Nexora</button>
+        <button class="btn btn--secondary" type="button" data-t="4"><span>0:04</span>The console</button>
+        <button class="btn btn--secondary" type="button" data-t="10"><span>0:10</span>Behind the request</button>
+        <button class="btn btn--secondary" type="button" data-t="16"><span>0:16</span>Approve and verify</button>
+        <button class="btn btn--secondary" type="button" data-t="25"><span>0:25</span>The results</button>
+      </div>
+      <div class="grid story-cols">
+        <article class="span-4">
+          <p class="story-no">01</p>
+          <h3>The agent’s console and sandbox</h3>
+          <p>Type a chore in plain English. Nexora works on a private copy of a company with an inbox, a finance system and an HR directory, and every step streams into the page.</p>
+        </article>
+        <article class="span-4">
+          <p class="story-no">02</p>
+          <h3>Agent loop and write policy</h3>
+          <p>The agent reads the Acme Corp email, asks the model for one tool call at a time and builds the invoice payload. A policy in code allows only the writes your task asked for.</p>
+        </article>
+        <article class="span-4">
+          <p class="story-no">03</p>
+          <h3>Approval gate on every agent write</h3>
+          <p>The write waits for your yes on its exact payload. Then the invoice is saved, the audit log records it and a separate verifier checks the record against your request.</p>
+        </article>
+      </div>
+      <div class="btn-row story-actions">
+        <a class="btn btn--primary" href="app.html">Open the full console</a>
+        <a class="link" href="https://github.com/purvanshh/Nexora/blob/main/bugs.md">Read the bug log</a>
       </div>
     </div>
   </section>
@@ -409,5 +446,15 @@
 <script type="module" src="assets/layout/layout.js"></script>
 <script type="module" src="assets/diagrams/mount.js"></script>
 <script type="module" src="beam-footer.js"></script>
+<script>
+(() => {
+  const v = document.querySelector('#demo video'), btns = [...document.querySelectorAll('.story-chapters button')];
+  if (!v || !btns.length) return;
+  const mark = () => { let cur = btns[0]; for (const b of btns) if (v.currentTime + 0.05 >= +b.dataset.t) cur = b;
+    btns.forEach(b => b === cur ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')); };
+  btns.forEach(b => b.addEventListener('click', () => { v.currentTime = +b.dataset.t; mark(); v.play().catch(() => {}); }));
+  v.addEventListener('timeupdate', () => { if (v.currentTime > 0) mark(); });
+})();
+</script>
 </body>
 </html>
