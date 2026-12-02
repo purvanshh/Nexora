@@ -7,11 +7,20 @@
 */
 :root {
   --silk-base: #0b1026;                        /* the shader's lowest colour: the fallback behind everything */
-  --silk-veil: rgb(252 251 255 / .5);          /* light sections: the page's #fff, a breath of lavender */
-  --silk-veil-surface: rgb(245 243 255 / .46); /* .ground-surface (#f3f3f3), nudged toward the silk's lavender */
-  --silk-veil-inverse: rgb(14 18 38 / .48);    /* .ground-inverse: #232323 shifted to the silk's navy */
-  --silk-veil-nav: rgb(252 251 255 / .6);      /* the fixed header, frosted */
+  /* Readability first: where body text sits the veil is strong enough that the silk's darkest navy
+     still lands as a pale tint (text keeps AA contrast), so the silk reads as slow colour drift, not
+     a busy pattern behind words. The hero keeps a thin veil, with a soft scrim only under its copy. */
+  --silk-veil: rgb(252 251 255 / .82);         /* light sections: the page's #fff over a tint of silk */
+  --silk-veil-surface: rgb(245 243 255 / .8);  /* .ground-surface (#f3f3f3), nudged toward the silk's lavender */
+  --silk-veil-inverse: rgb(10 13 30 / .84);    /* .ground-inverse: deep night silk, white text stays crisp */
+  --silk-veil-nav: rgb(252 251 255 / .8);      /* the fixed header, frosted */
+  --silk-veil-hero: rgb(252 251 255 / .42);    /* the hero: the silk shows here */
+  --silk-scrim-hero: rgb(252 251 255 / .78);   /* soft glow behind the hero's headline and buttons */
 }
+
+/* muted text one step darker: over the veil's darkest point (~#d1d0d9, silk navy under the .82 white
+   veil) #686868 reads 3.7:1; #545454 holds 4.6:1 there and much more over the pale silk. */
+:root:root { --p-muted: #545454; }
 
 html { background: var(--silk-base); }
 body { background: transparent; }
@@ -25,6 +34,12 @@ body { background: transparent; }
 
 /* light sections take the white veil; the grounds that set their own bg take theirs */
 main > section:not(.ground-surface, .ground-inverse) { background: var(--silk-veil); }
+/* the hero: thin veil, plus an elliptical scrim centred on the copy that fades out into open silk */
+main > section.hero:not(.ground-surface, .ground-inverse) {
+  background:
+    radial-gradient(ellipse 46% 40% at 50% 34%, var(--silk-scrim-hero) 0%, rgb(252 251 255 / .5) 55%, transparent 100%),
+    var(--silk-veil-hero);
+}
 .ground-base { background: var(--silk-veil); }
 .ground-surface { background: var(--silk-veil-surface); }
 .ground-inverse { background: var(--silk-veil-inverse); }

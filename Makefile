@@ -1,4 +1,4 @@
-.PHONY: install lint test demo primary secondary leave-demo chaos-demo escalate-demo reliability smoke mock seed reset check-scripts web web-data eval eval-baseline eval-injection agreement docker-build docker-run
+.PHONY: install lint test demo primary secondary leave-demo chaos-demo escalate-demo reliability smoke mock seed reset check-scripts web site web-data eval eval-baseline eval-injection agreement docker-build docker-run
 
 PRIMARY_TASK := Find the latest invoice from Acme Corp in the mail app, extract amount and due date, enter it into the finance system, and confirm it is saved.
 SECONDARY_TASK := Look up employee 42, get their latest payslip, and tell me their net pay.
@@ -56,6 +56,10 @@ reset: seed
 # Live console + mock company + static site on http://127.0.0.1:8080
 web:
 	uv run uvicorn server.app:app --host 127.0.0.1 --port 8080 --reload
+
+# Static site only (no API; pages fall back to web/data/). Supports Range requests for the film.
+site:
+	python3 scripts/serve_static.py --port 8000
 
 # Static data the site uses when no server is reachable (presets, published evals)
 web-data:
