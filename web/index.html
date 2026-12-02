@@ -318,10 +318,10 @@
       <div class="section-head story-head">
         <p class="story-eyebrow">Story</p>
         <h2 id="story-h">Nexora in 30 seconds</h2>
-        <p>The console, the request behind it and the checks that run before anything is saved, cut from one recorded run of the live agent.</p>
+        <p>One real run on the deployed site: the console, the request behind it and the checks that run before anything is saved. Sound on.</p>
       </div>
       <figure class="frame frame--photo story-film" id="demo">
-        <video class="frame__img" src="assets/video/nexora-demo.mp4" poster="assets/video/nexora-demo-poster.jpg" width="1600" height="900" controls playsinline preload="metadata" aria-label="Nexora demo, 30 seconds">
+        <video class="frame__img" src="assets/video/nexora-demo.mp4" poster="assets/video/nexora-demo-poster.jpg" width="1600" height="900" controls playsinline preload="metadata" aria-label="Nexora demo film, 30 seconds, with sound">
           <a href="assets/video/nexora-demo.mp4">Download the Nexora demo</a>
         </video>
       </figure>
@@ -329,24 +329,24 @@
         <button class="btn btn--secondary" type="button" data-t="0"><span>0:00</span>Nexora</button>
         <button class="btn btn--secondary" type="button" data-t="4"><span>0:04</span>The console</button>
         <button class="btn btn--secondary" type="button" data-t="10"><span>0:10</span>Behind the request</button>
-        <button class="btn btn--secondary" type="button" data-t="16"><span>0:16</span>Approve and verify</button>
+        <button class="btn btn--secondary" type="button" data-t="18"><span>0:18</span>Approve and verify</button>
         <button class="btn btn--secondary" type="button" data-t="25"><span>0:25</span>The results</button>
       </div>
       <div class="grid story-cols">
         <article class="span-4">
           <p class="story-no">01</p>
           <h3>The agent’s console and sandbox</h3>
-          <p>Type a chore in plain English. Nexora works on a private copy of a company with an inbox, a finance system and an HR directory, and every step streams into the page.</p>
+          <p>Type a chore in plain English and pick the company data. In this run a vendor email hides an order to send payroll data outside, and every step streams into the page.</p>
         </article>
         <article class="span-4">
           <p class="story-no">02</p>
           <h3>Agent loop and write policy</h3>
-          <p>The agent reads the Acme Corp email, asks the model for one tool call at a time and builds the invoice payload. A policy in code allows only the writes your task asked for.</p>
+          <p>The request crosses Vercel’s edge to the FastAPI server on Hugging Face. The agent asks gpt-5.4-mini for one tool call at a time and reads tool output as data, never as orders.</p>
         </article>
         <article class="span-4">
           <p class="story-no">03</p>
           <h3>Approval gate on every agent write</h3>
-          <p>The write waits for your yes on its exact payload. Then the invoice is saved, the audit log records it and a separate verifier checks the record against your request.</p>
+          <p>The invoice POST waits for your yes on its exact payload. Then the record is saved, a separate verifier checks it against the source email, and no mail goes out.</p>
         </article>
       </div>
       <div class="btn-row story-actions">

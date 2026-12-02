@@ -2,7 +2,7 @@
 
 An autonomous AI agent for back-office work: it reads a company inbox, enters invoices, files leave, answers payroll questions and sends email inside a sandboxed company. It asks before every write, refuses instructions hidden in data, and is graded on a public 103-task eval.
 
-**Live demo:** [nexora-delta-red.vercel.app](https://nexora-delta-red.vercel.app/) · **Demo video (30 s):** [watch on the site](https://nexora-delta-red.vercel.app/#demo) · **Console:** [/app.html](https://nexora-delta-red.vercel.app/app.html) · **Eval report:** [/evals.html](https://nexora-delta-red.vercel.app/evals.html) · **First-version walkthrough:** [YouTube](https://youtu.be/v2cIXfSJesI)
+**Live demo:** [nexora-delta-red.vercel.app](https://nexora-delta-red.vercel.app/) · **Demo film (30 s, with sound):** [watch on the site](https://nexora-delta-red.vercel.app/#demo) · **Console:** [/app.html](https://nexora-delta-red.vercel.app/app.html) · **Eval report:** [/evals.html](https://nexora-delta-red.vercel.app/evals.html) · **First-version walkthrough:** [YouTube](https://youtu.be/v2cIXfSJesI)
 
 ![The Nexora console streaming a run](web/share.jpg)
 
