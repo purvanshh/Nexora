@@ -72,6 +72,13 @@
 .story-film { --ratio: 56.25%; flex: none; margin: 0; background: #08110c; border-radius: 20px; overflow: hidden; scroll-margin-top: 96px;
   box-shadow: 0 1px 2px rgb(0 0 0 / .06), 0 40px 80px -40px rgb(10 40 25 / .55), 0 0 0 1px rgb(0 0 0 / .06); }
 .story-film .frame__img { object-fit: contain; }
+.story-film .story-sound { position: absolute; top: var(--s-4); right: var(--s-4); z-index: 2; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px;
+  border-radius: 999px; border: 1px solid rgb(161 255 203 / .35); background: rgb(6 14 10 / .78); color: #fff; font: 500 15px/1 var(--font-text); cursor: pointer;
+  backdrop-filter: blur(10px); transition: background-color .2s, transform .15s; }
+.story-film .story-sound svg { width: 18px; height: 18px; color: var(--p-accent); }
+.story-film .story-sound:hover { background: rgb(6 14 10 / .92); }
+.story-film .story-sound:active { transform: translateY(1px) scale(.985); }
+.story-film .story-sound[hidden] { display: none; }
 .story-chapters, .story-cols, .story-actions { flex: none; }
 .story-chapters { display: flex; flex-wrap: wrap; gap: var(--s-3); margin-top: var(--s-5); }
 .story-chapters .btn span { font: 500 13px/1 var(--font-mono); color: #1a6b43; margin-right: 4px; }
@@ -139,7 +146,7 @@
      rhythm dark-band (#safety), buttons pill, mark stack, palette white-mint-tiles, type funnel, radius soft,
      hero window ground painterly-landscape, card grounds painterly-landscape
      moments: iris-opens on #evals
-     story: the 30-second demo video (assets/video/nexora-demo.mp4) -->
+     story: the 30-second demo video (assets/video/nexora-film-2026-12.mp4) -->
 <header class="nav nav--centre">
   <div class="wrap nav__bar">
     <a class="skip-link" href="#top">Skip to content</a>
@@ -321,9 +328,10 @@
         <p>One real run on the deployed site: the console, the request behind it and the checks that run before anything is saved. Sound on.</p>
       </div>
       <figure class="frame frame--photo story-film" id="demo">
-        <video class="frame__img" src="assets/video/nexora-demo.mp4" poster="assets/video/nexora-demo-poster.jpg" width="1600" height="900" controls playsinline preload="metadata" aria-label="Nexora demo film, 30 seconds, with sound">
-          <a href="assets/video/nexora-demo.mp4">Download the Nexora demo</a>
+        <video class="frame__img" src="assets/video/nexora-film-2026-12.mp4" poster="assets/video/nexora-film-2026-12.jpg" width="1600" height="900" controls playsinline preload="metadata" aria-label="Nexora demo film, 30 seconds, with sound">
+          <a href="assets/video/nexora-film-2026-12.mp4">Download the Nexora demo</a>
         </video>
+        <button class="story-sound" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Tap for sound</button>
       </figure>
       <div class="story-chapters" role="group" aria-label="Jump to a part of the demo">
         <button class="btn btn--secondary" type="button" data-t="0"><span>0:00</span>Nexora</button>
@@ -454,6 +462,32 @@
     btns.forEach(b => b === cur ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')); };
   btns.forEach(b => b.addEventListener('click', () => { v.currentTime = +b.dataset.t; mark(); v.play().catch(() => {}); }));
   v.addEventListener('timeupdate', () => { if (v.currentTime > 0) mark(); });
+  // autoplay: 1.5 s after the film is on screen, play it once with sound; if the browser blocks sound
+  // (no tap on the page yet), play muted and offer sound on the first tap anywhere
+  const sound = document.querySelector('.story-sound');
+  let timer = 0, autoplayed = false, inView = false;
+  const unmute = () => { v.muted = false; sound.hidden = true; if (v.paused) v.play().catch(() => {}); };
+  sound.addEventListener('click', (e) => { e.stopPropagation(); unmute(); });
+  v.addEventListener('volumechange', () => { if (!v.muted) sound.hidden = true; });
+  const start = async () => {
+    if (autoplayed || !inView) return; autoplayed = true;
+    v.muted = false;
+    try { await v.play(); }
+    catch (_) {
+      v.muted = true;
+      try { await v.play(); sound.hidden = false;
+        const once = () => { if (v.muted && !v.paused) unmute(); };
+        document.addEventListener('pointerdown', once, { once: true, capture: true });
+        document.addEventListener('keydown', once, { once: true, capture: true });
+      } catch (_) { /* autoplay fully blocked: the controls still work */ }
+    }
+  };
+  new IntersectionObserver(([en]) => {
+    inView = en.isIntersecting;
+    clearTimeout(timer);
+    if (inView) timer = setTimeout(start, 1500);
+    else if (!v.paused) v.pause();
+  }, { threshold: 0.6 }).observe(v);
 })();
 </script>
 </body>
